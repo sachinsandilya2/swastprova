@@ -1,554 +1,434 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import logo from "../assets/logo.png.jpg";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
 
   const closeMenu = () => {
     setMenuOpen(false);
   };
 
+  const isActive = (path) =>
+    location.pathname.toLowerCase() === path.toLowerCase();
+
   return (
-    <nav className="navbar">
-      <div className="navbar-container">
+    <nav className="sp-navbar">
+      <div className="sp-nav-container">
         {/* LOGO */}
-        <Link to="/" className="navbar-logo" onClick={closeMenu}>
+        <Link to="/" className="sp-nav-logo" onClick={closeMenu}>
           <img src={logo} alt="Swastprova Logo" />
           <span>Swastprova</span>
         </Link>
 
         {/* DESKTOP NAVIGATION */}
-        <div className="navbar-links">
-          <Link to="/">Home</Link>
-          <Link to="/health">Health</Link>
-          <Link to="/psychologists">Psychologists</Link>
-          <Link to="/mentors">Mentors</Link>
-
-          <Link to="/liveChat" className="live-chat-link">
-            💬 Live Chat
+        <div className="sp-nav-links">
+          <Link to="/" className={isActive("/") ? "active" : ""}>
+            Home
           </Link>
-
-          <Link to="/login" className="login-link">
-            Login
+          <Link to="/health" className={isActive("/health") ? "active" : ""}>
+            Health
           </Link>
-
-          <Link to="/register" className="register-link">
-            Register
+          <Link
+            to="/psychologists"
+            className={isActive("/psychologists") ? "active" : ""}
+          >
+            Psychologists
+          </Link>
+          <Link to="/mentors" className={isActive("/mentors") ? "active" : ""}>
+            Mentors
+          </Link>
+          <Link
+            to="/liveChat"
+            className={`sp-live-link ${isActive("/livechat") ? "active" : ""}`}
+          >
+            Life Compass AI
           </Link>
         </div>
 
-        {/* DESKTOP GET SUPPORT */}
-        <Link to="/psychologists" className="navbar-button">
-          Get Support
-        </Link>
+        {/* DESKTOP ACTIONS */}
+        <div className="sp-nav-actions">
+          <Link to="/login" className="sp-login-btn">
+            Login
+          </Link>
+          <Link to="/register" className="sp-register-btn">
+            Register
+          </Link>
+          <Link to="/psychologists" className="sp-support-btn">
+            Get Support
+          </Link>
+        </div>
 
         {/* MOBILE MENU BUTTON */}
         <button
-          className={`mobile-menu-button ${
-            menuOpen ? "menu-open" : ""
-          }`}
-          onClick={() => setMenuOpen(!menuOpen)}
+          type="button"
+          className={`sp-mobile-toggle ${menuOpen ? "open" : ""}`}
+          onClick={() => setMenuOpen((prev) => !prev)}
           aria-label="Toggle navigation menu"
           aria-expanded={menuOpen}
         >
-          <span></span>
-          <span></span>
-          <span></span>
+          <span />
+          <span />
+          <span />
         </button>
       </div>
 
-      {/* MOBILE MENU */}
-      <div className={`mobile-menu ${menuOpen ? "show" : ""}`}>
-        <Link to="/" onClick={closeMenu}>
+      {/* MOBILE DRAWER */}
+      <div className={`sp-mobile-drawer ${menuOpen ? "show" : ""}`}>
+        <Link
+          to="/"
+          className={isActive("/") ? "active" : ""}
+          onClick={closeMenu}
+        >
           Home
         </Link>
 
-        <Link to="/health" onClick={closeMenu}>
+        <Link
+          to="/health"
+          className={isActive("/health") ? "active" : ""}
+          onClick={closeMenu}
+        >
           Health
         </Link>
 
-        <Link to="/psychologists" onClick={closeMenu}>
+        <Link
+          to="/psychologists"
+          className={isActive("/psychologists") ? "active" : ""}
+          onClick={closeMenu}
+        >
           Psychologists
         </Link>
 
-        <Link to="/mentors" onClick={closeMenu}>
+        <Link
+          to="/mentors"
+          className={isActive("/mentors") ? "active" : ""}
+          onClick={closeMenu}
+        >
           Mentors
         </Link>
 
         <Link
           to="/liveChat"
-          className="mobile-live-chat"
+          className={`sp-mob-live ${isActive("/livechat") ? "active" : ""}`}
           onClick={closeMenu}
         >
-          💬 Live Chat
+          Life Compass AI
         </Link>
 
-        <Link
-          to="/login"
-          className="mobile-login"
-          onClick={closeMenu}
-        >
-          Login
-        </Link>
+        <div className="sp-mob-divider" />
 
-        <Link
-          to="/register"
-          className="mobile-register"
-          onClick={closeMenu}
-        >
-          Register
-        </Link>
+        <div className="sp-mob-auth-row">
+          <Link to="/login" className="sp-mob-login" onClick={closeMenu}>
+            Login
+          </Link>
+          <Link to="/register" className="sp-mob-register" onClick={closeMenu}>
+            Register
+          </Link>
+        </div>
 
         <Link
           to="/psychologists"
-          className="mobile-support"
+          className="sp-mob-support"
           onClick={closeMenu}
         >
-          Get Support
+          Get Support →
         </Link>
       </div>
 
       <style>{`
-        /* ================= NAVBAR ================= */
-
-        .navbar {
+        .sp-navbar {
           position: sticky;
           top: 0;
           z-index: 1000;
           width: 100%;
-          background: rgba(255, 255, 255, 0.92);
-          backdrop-filter: blur(15px);
-          -webkit-backdrop-filter: blur(15px);
-          border-bottom: 1px solid #e2e8f0;
+          background-color: rgba(250, 249, 246, 0.94);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border-bottom: 1px solid #e3e0d8;
         }
 
-        .navbar-container {
-          max-width: 1200px;
-          margin: auto;
-          padding: 14px 20px;
+        .sp-nav-container {
+          max-width: 1180px;
+          margin: 0 auto;
+          padding: 13px 20px;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 20px;
+          gap: 18px;
         }
 
-        /* ================= LOGO ================= */
-
-        .navbar-logo {
+        /* LOGO */
+        .sp-nav-logo {
           display: flex;
           align-items: center;
           gap: 10px;
           text-decoration: none;
-          color: #0f172a;
-          font-size: 1.3rem;
-          font-weight: 800;
+          color: #1c2523;
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.32rem;
+          font-weight: 700;
+          letter-spacing: -0.02em;
           white-space: nowrap;
         }
 
-        .navbar-logo img {
-          width: 42px;
-          height: 42px;
+        .sp-nav-logo img {
+          width: 38px;
+          height: 38px;
           object-fit: contain;
-          border-radius: 10px;
+          border-radius: 9px;
+          border: 1px solid #e3e0d8;
         }
 
-        /* ================= DESKTOP LINKS ================= */
-
-        .navbar-links {
+        /* DESKTOP LINKS */
+        .sp-nav-links {
           display: flex;
           align-items: center;
-          gap: 18px;
+          gap: 22px;
         }
 
-        .navbar-links a {
+        .sp-nav-links a {
           position: relative;
           text-decoration: none;
-          color: #475569;
-          font-size: 0.88rem;
+          color: #4e5d59;
+          font-size: 0.9rem;
           font-weight: 600;
-          transition: color 0.25s ease;
+          padding: 4px 0;
+          transition: color 0.2s ease;
           white-space: nowrap;
         }
 
-        .navbar-links a:hover {
-          color: #2563eb;
+        .sp-nav-links a:hover,
+        .sp-nav-links a.active {
+          color: #183f39;
         }
 
-        .navbar-links a::after {
+        .sp-nav-links a::after {
           content: "";
           position: absolute;
           left: 0;
-          bottom: -7px;
+          bottom: -3px;
           width: 0;
           height: 2px;
-          border-radius: 10px;
-
-          background: linear-gradient(
-            90deg,
-            #2563eb,
-            #7c3aed
-          );
-
-          transition: width 0.25s ease;
+          border-radius: 2px;
+          background-color: #183f39;
+          transition: width 0.22s ease;
         }
 
-        .navbar-links a:hover::after {
+        .sp-nav-links a:hover::after,
+        .sp-nav-links a.active::after {
           width: 100%;
         }
 
-        /* ================= LIVE CHAT ================= */
-
-        .live-chat-link {
-          color: #2563eb !important;
-          font-weight: 800 !important;
+        .sp-live-link {
+          color: #183f39 !important;
+          font-weight: 700 !important;
         }
 
-        .live-chat-link:hover {
-          color: #7c3aed !important;
+        /* DESKTOP RIGHT ACTIONS */
+        .sp-nav-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
         }
 
-        /* ================= LOGIN ================= */
-
-        .login-link {
-          padding: 8px 13px;
-          border: 1px solid #cbd5e1;
-          border-radius: 10px;
-          color: #0f172a !important;
-          transition: all 0.25s ease !important;
-        }
-
-        .login-link::after {
-          display: none;
-        }
-
-        .login-link:hover {
-          background: #f1f5f9;
-          border-color: #2563eb;
-          color: #2563eb !important;
-        }
-
-        /* ================= REGISTER ================= */
-
-        .register-link {
+        .sp-login-btn {
           padding: 8px 14px;
-          border-radius: 10px;
-
-          background: #eff6ff;
-          border: 1px solid #bfdbfe;
-
-          color: #2563eb !important;
-          font-weight: 800 !important;
-
-          transition: all 0.25s ease !important;
+          border: 1px solid #cbd5cf;
+          border-radius: 9px;
+          background-color: #ffffff;
+          color: #1c2523;
+          text-decoration: none;
+          font-size: 0.88rem;
+          font-weight: 600;
+          white-space: nowrap;
         }
 
-        .register-link::after {
-          display: none;
+        .sp-login-btn:hover {
+          border-color: #183f39;
+          color: #183f39;
         }
 
-        .register-link:hover {
-          background: #2563eb;
-          border-color: #2563eb;
-          color: white !important;
-          transform: translateY(-1px);
-        }
-
-        /* ================= GET SUPPORT ================= */
-
-        .navbar-button {
-          padding: 11px 18px;
-          border-radius: 12px;
-
-          background: linear-gradient(
-            135deg,
-            #2563eb,
-            #7c3aed
-          );
-
-          color: white;
-
+        .sp-register-btn {
+          padding: 8px 14px;
+          border-radius: 9px;
+          background-color: #e6efe9;
+          border: 1px solid #c3d9ce;
+          color: #183f39;
           text-decoration: none;
           font-size: 0.88rem;
           font-weight: 700;
-
           white-space: nowrap;
-
-          box-shadow:
-            0 7px 20px rgba(37, 99, 235, 0.2);
-
-          transition:
-            transform 0.25s ease,
-            box-shadow 0.25s ease;
         }
 
-        .navbar-button:hover {
-          transform: translateY(-2px);
-
-          box-shadow:
-            0 12px 25px rgba(37, 99, 235, 0.3);
+        .sp-register-btn:hover {
+          background-color: #d6e7dd;
         }
 
-        /* ================= MOBILE BUTTON ================= */
+        .sp-support-btn {
+          padding: 9px 16px;
+          border-radius: 9px;
+          background-color: #183f39;
+          color: #ffffff;
+          text-decoration: none;
+          font-size: 0.88rem;
+          font-weight: 600;
+          white-space: nowrap;
+        }
 
-        .mobile-menu-button {
+        .sp-support-btn:hover {
+          background-color: #24574f;
+        }
+
+        /* MOBILE TOGGLE */
+        .sp-mobile-toggle {
           display: none;
-          width: 44px;
-          height: 44px;
-          border: 1px solid #dbeafe;
-          border-radius: 12px;
-          background: #f8fafc;
+          width: 42px;
+          height: 42px;
+          border: 1px solid #cbd5cf;
+          border-radius: 10px;
+          background-color: #ffffff;
           cursor: pointer;
-
           padding: 9px;
-
           flex-direction: column;
           align-items: center;
           justify-content: center;
           gap: 5px;
-
-          transition: all 0.25s ease;
         }
 
-        .mobile-menu-button:hover {
-          background: #eff6ff;
-          border-color: #93c5fd;
-        }
-
-        .mobile-menu-button span {
+        .sp-mobile-toggle span {
           display: block;
-          width: 23px;
-          height: 2.5px;
-          border-radius: 10px;
-          background: #1e293b;
-
-          transition:
-            transform 0.25s ease,
-            opacity 0.25s ease;
+          width: 21px;
+          height: 2px;
+          border-radius: 4px;
+          background-color: #1c2523;
+          transition: transform 0.22s ease, opacity 0.22s ease;
         }
 
-        /* Hamburger → X */
-
-        .mobile-menu-button.menu-open span:nth-child(1) {
-          transform: translateY(7.5px) rotate(45deg);
+        .sp-mobile-toggle.open span:nth-child(1) {
+          transform: translateY(7px) rotate(45deg);
         }
 
-        .mobile-menu-button.menu-open span:nth-child(2) {
+        .sp-mobile-toggle.open span:nth-child(2) {
           opacity: 0;
         }
 
-        .mobile-menu-button.menu-open span:nth-child(3) {
-          transform: translateY(-7.5px) rotate(-45deg);
+        .sp-mobile-toggle.open span:nth-child(3) {
+          transform: translateY(-7px) rotate(-45deg);
         }
 
-        /* ================= MOBILE MENU ================= */
-
-        .mobile-menu {
+        .sp-mobile-drawer {
           display: none;
         }
 
-        /* ================= TABLET ================= */
-
-        @media (max-width: 950px) {
-
-          .navbar-container {
-            padding: 12px 16px;
+        /* TABLET COMPACT */
+        @media (max-width: 980px) {
+          .sp-nav-links {
+            gap: 14px;
           }
 
-          .navbar-links {
-            gap: 12px;
+          .sp-nav-links a {
+            font-size: 0.84rem;
           }
 
-          .navbar-links a {
-            font-size: 0.78rem;
-          }
-
-          .login-link,
-          .register-link {
-            padding: 7px 10px;
-          }
-
-          .navbar-button {
-            padding: 9px 13px;
-            font-size: 0.78rem;
+          .sp-login-btn,
+          .sp-register-btn,
+          .sp-support-btn {
+            padding: 8px 11px;
+            font-size: 0.82rem;
           }
         }
 
-        /* ================= PHONE ================= */
-
-        @media (max-width: 800px) {
-
-          .navbar-container {
-            padding: 10px 15px;
-          }
-
-          .navbar-links,
-          .navbar-button {
+        /* MOBILE BREAKPOINT */
+        @media (max-width: 820px) {
+          .sp-nav-links,
+          .sp-nav-actions {
             display: none;
           }
 
-          .navbar-logo {
-            font-size: 1.1rem;
-          }
-
-          .navbar-logo img {
-            width: 36px;
-            height: 36px;
-          }
-
-          .mobile-menu-button {
+          .sp-mobile-toggle {
             display: flex;
           }
 
-          .mobile-menu {
+          .sp-mobile-drawer {
             display: flex;
-
+            flex-direction: column;
             max-height: 0;
             overflow: hidden;
             opacity: 0;
-
-            flex-direction: column;
-
-            background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-
+            background-color: #faf9f6;
+            padding: 0 18px;
             border-top: 1px solid transparent;
-
-            padding: 0 16px;
-
-            transition:
-              max-height 0.35s ease,
-              opacity 0.25s ease,
-              padding 0.35s ease,
-              border-color 0.25s ease;
+            transition: max-height 0.3s ease, opacity 0.2s ease, padding 0.3s ease;
           }
 
-          .mobile-menu.show {
-            max-height: 600px;
+          .sp-mobile-drawer.show {
+            max-height: 520px;
             opacity: 1;
-
-            padding: 12px 16px 18px;
-
-            border-top: 1px solid #e2e8f0;
+            padding: 12px 18px 20px;
+            border-top-color: #e3e0d8;
           }
 
-          .mobile-menu a {
-            display: block;
-
-            padding: 13px 14px;
-            margin: 3px 0;
-
+          .sp-mobile-drawer > a {
+            padding: 12px 12px;
+            border-radius: 9px;
             text-decoration: none;
-
-            color: #334155;
-
+            color: #364542;
             font-size: 0.95rem;
-            font-weight: 650;
-
-            border-radius: 10px;
-
-            transition:
-              background 0.2s ease,
-              color 0.2s ease,
-              transform 0.2s ease;
+            font-weight: 600;
           }
 
-          .mobile-menu a:hover {
-            background: #f1f5f9;
-            color: #2563eb;
-            transform: translateX(3px);
+          .sp-mobile-drawer > a:hover,
+          .sp-mobile-drawer > a.active {
+            background-color: #e6efe9;
+            color: #183f39;
           }
 
-          /* Live Chat */
-
-          .mobile-menu .mobile-live-chat {
-            color: #2563eb;
-            font-weight: 800;
+          .sp-mob-live {
+            color: #183f39 !important;
+            font-weight: 700 !important;
           }
 
-          /* Login */
+          .sp-mob-divider {
+            height: 1px;
+            background-color: #e3e0d8;
+            margin: 10px 0 12px;
+          }
 
-          .mobile-menu .mobile-login {
-            margin-top: 8px;
+          .sp-mob-auth-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+          }
 
-            border: 1px solid #cbd5e1;
-
-            color: #0f172a;
+          .sp-mob-login,
+          .sp-mob-register {
+            padding: 11px;
+            border-radius: 9px;
             text-align: center;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
           }
 
-          .mobile-menu .mobile-login:hover {
-            background: #f1f5f9;
-            border-color: #2563eb;
+          .sp-mob-login {
+            background-color: #ffffff;
+            border: 1px solid #cbd5cf;
+            color: #1c2523;
           }
 
-          /* Register */
+          .sp-mob-register {
+            background-color: #e6efe9;
+            border: 1px solid #c3d9ce;
+            color: #183f39;
+          }
 
-          .mobile-menu .mobile-register {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-
-            color: #2563eb;
-            font-weight: 800;
+          .sp-mob-support {
+            background-color: #183f39 !important;
+            color: #ffffff !important;
             text-align: center;
-          }
-
-          .mobile-menu .mobile-register:hover {
-            background: #2563eb;
-            color: white;
-          }
-
-          /* Get Support */
-
-          .mobile-menu .mobile-support {
-            margin-top: 8px;
-
-            background: linear-gradient(
-              135deg,
-              #2563eb,
-              #7c3aed
-            );
-
-            color: white;
-
-            font-weight: 700;
-            text-align: center;
-
-            box-shadow:
-              0 7px 18px rgba(37, 99, 235, 0.2);
-          }
-
-          .mobile-menu .mobile-support:hover {
-            color: white;
-
-            transform: translateY(-1px);
-
-            box-shadow:
-              0 10px 22px rgba(37, 99, 235, 0.28);
-          }
-        }
-
-        /* ================= SMALL PHONES ================= */
-
-        @media (max-width: 380px) {
-
-          .navbar-container {
-            padding: 9px 12px;
-          }
-
-          .navbar-logo {
-            font-size: 1rem;
-          }
-
-          .navbar-logo img {
-            width: 34px;
-            height: 34px;
-          }
-
-          .mobile-menu-button {
-            width: 42px;
-            height: 42px;
+            font-weight: 600;
           }
         }
       `}</style>

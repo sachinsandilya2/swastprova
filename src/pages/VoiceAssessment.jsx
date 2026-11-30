@@ -22,6 +22,9 @@ export default function VoiceAssessment() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
+  // Progressive disclosure for detailed voice metrics & indicators
+  const [showDetailedMetrics, setShowDetailedMetrics] = useState(false);
+
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
@@ -29,19 +32,16 @@ export default function VoiceAssessment() {
   // =====================================================
   // FIREBASE AUTH
   // =====================================================
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
     });
-
     return () => unsubscribe();
   }, []);
 
   // =====================================================
   // RECORDING TIMER
   // =====================================================
-
   useEffect(() => {
     if (isRecording) {
       timerRef.current = setInterval(() => {
@@ -50,38 +50,26 @@ export default function VoiceAssessment() {
     } else {
       clearInterval(timerRef.current);
     }
-
     return () => clearInterval(timerRef.current);
   }, [isRecording]);
-
-  // =====================================================
-  // FORMAT TIME
-  // =====================================================
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-
-    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(
-      2,
-      "0"
-    )}`;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
 
   // =====================================================
   // START RECORDING
   // =====================================================
-
   const startRecording = async () => {
     try {
       setError("");
       setResult(null);
       setSaved(false);
+      setShowDetailedMetrics(false);
 
-      if (
-        !navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia
-      ) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setError("Your browser does not support microphone recording.");
         return;
       }
@@ -91,7 +79,6 @@ export default function VoiceAssessment() {
       });
 
       let mimeType = "audio/webm";
-
       if (!MediaRecorder.isTypeSupported("audio/webm")) {
         if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
           mimeType = "audio/webm;codecs=opus";
@@ -118,11 +105,9 @@ export default function VoiceAssessment() {
       mediaRecorder.onstop = () => {
         const actualType =
           mediaRecorder.mimeType || mimeType || "audio/webm";
-
         const blob = new Blob(audioChunksRef.current, {
           type: actualType,
         });
-
         const url = URL.createObjectURL(blob);
 
         setAudioBlob(blob);
@@ -132,12 +117,10 @@ export default function VoiceAssessment() {
       };
 
       mediaRecorder.start(250);
-
       setRecordingTime(0);
       setIsRecording(true);
     } catch (err) {
       console.error("Microphone error:", err);
-
       setError(
         "Microphone permission is required. Please allow microphone access and try again."
       );
@@ -147,7 +130,6 @@ export default function VoiceAssessment() {
   // =====================================================
   // STOP RECORDING
   // =====================================================
-
   const stopRecording = () => {
     if (
       mediaRecorderRef.current &&
@@ -155,74 +137,57 @@ export default function VoiceAssessment() {
     ) {
       mediaRecorderRef.current.stop();
     }
-
     setIsRecording(false);
   };
 
   // =====================================================
   // RESET
   // =====================================================
-
   const resetAssessment = () => {
     if (audioURL) {
       URL.revokeObjectURL(audioURL);
     }
-
     setAudioURL("");
     setAudioBlob(null);
     setRecordingTime(0);
     setResult(null);
     setError("");
     setSaved(false);
+    setShowDetailedMetrics(false);
   };
 
   // =====================================================
   // SAVE RESULT TO FIRESTORE
   // =====================================================
-
   const saveResultToFirebase = async (data) => {
-    if (!user) {
-      return;
-    }
+    if (!user) return;
 
     try {
       await addDoc(collection(db, "distressAssessments"), {
         userId: user.uid,
-
         assessmentType: "Voice Assessment",
         source: "AI Voice Screening",
         monitoringType: "PS-94 Dynamic Distress Monitoring",
-
-        voiceStressScore:
-          Number(data.voiceStressScore ?? data.distressScore ?? 0),
-
+        voiceStressScore: Number(
+          data.voiceStressScore ?? data.distressScore ?? 0
+        ),
         distressScore: Number(data.distressScore ?? 0),
-
         riskLevel: data.riskLevel || "Unknown",
-
         voiceMetrics: data.voiceMetrics || {},
-
-        indicators: Array.isArray(data.indicators)
-          ? data.indicators
-          : [],
-
+        indicators: Array.isArray(data.indicators) ? data.indicators : [],
         recommendedSupport: Array.isArray(data.recommendedSupport)
           ? data.recommendedSupport
           : [],
-
         summary: data.summary || "",
         message: data.message || "",
-
         safetyFlag: Boolean(data.safetyFlag),
         safetyPriority: data.safetyPriority || "Normal",
-
         createdAt: serverTimestamp(),
       });
 
       setSaved(true);
     } catch (firebaseError) {
       console.error("Firebase save error:", firebaseError);
-
       setError(
         "Voice analysis completed, but the result could not be saved to monitoring history."
       );
@@ -232,7 +197,6 @@ export default function VoiceAssessment() {
   // =====================================================
   // ANALYZE VOICE WITH GEMINI
   // =====================================================
-
   const analyzeVoice = async () => {
     if (!audioBlob) {
       setError("Please record your voice first.");
@@ -253,27 +217,16 @@ export default function VoiceAssessment() {
       setSaved(false);
 
       const formData = new FormData();
+      const extension = audioBlob.type.includes("mp4") ? "mp4" : "webm";
 
-      const extension = audioBlob.type.includes("mp4")
-        ? "mp4"
-        : "webm";
+      formData.append("audio", audioBlob, `voice-assessment.${extension}`);
 
-      formData.append(
-        "audio",
-        audioBlob,
-        `voice-assessment.${extension}`
-      );
-
-      const response = await fetch(
-        `${API_URL}/api/voice-assessment`,
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
+      const response = await fetch(`${API_URL}/api/voice-assessment`, {
+        method: "POST",
+        body: formData,
+      });
 
       let data = null;
-
       try {
         data = await response.json();
       } catch {
@@ -290,762 +243,313 @@ export default function VoiceAssessment() {
       }
 
       if (!data.success) {
-        throw new Error(
-          data.message || "Voice analysis failed."
-        );
+        throw new Error(data.message || "Voice analysis failed.");
       }
 
       setResult(data);
-
       await saveResultToFirebase(data);
     } catch (err) {
       console.error("Voice assessment error:", err);
-
       setError(
-        err.message ||
-          "Unable to analyze the voice. Please try again."
+        err.message || "Unable to analyze the voice. Please try again."
       );
     } finally {
       setLoading(false);
     }
   };
 
-  // =====================================================
-  // RISK COLOR
-  // =====================================================
-
-  const getRiskColor = (risk) => {
+  const getRiskBadgeClass = (risk) => {
     const value = String(risk || "").toLowerCase();
-
-    if (value === "critical") return "#b91c1c";
-    if (value === "high") return "#dc2626";
-    if (value === "moderate") return "#d97706";
-    if (value === "low") return "#15803d";
-
-    return "#374151";
+    if (value === "critical") return "critical";
+    if (value === "high") return "high";
+    if (value === "moderate") return "moderate";
+    if (value === "low") return "low";
+    return "neutral";
   };
 
-  // =====================================================
-  // RISK BACKGROUND
-  // =====================================================
-
-  const getRiskBackground = (risk) => {
-    const value = String(risk || "").toLowerCase();
-
-    if (value === "critical") return "#fef2f2";
-    if (value === "high") return "#fff1f2";
-    if (value === "moderate") return "#fffbeb";
-    if (value === "low") return "#f0fdf4";
-
-    return "#f9fafb";
-  };
-
-  // =====================================================
-  // PAGE
-  // =====================================================
+  const isElevated =
+    result &&
+    ["high", "critical"].includes(
+      String(result.riskLevel || "").toLowerCase()
+    );
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#f5f7fb",
-        padding: "40px 20px",
-        fontFamily:
-          "Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "900px",
-          margin: "0 auto",
-        }}
-      >
-        {/* HEADER */}
-
-        <div
-          style={{
-            background: "#ffffff",
-            borderRadius: "18px",
-            padding: "30px",
-            marginBottom: "24px",
-            boxShadow: "0 8px 30px rgba(0,0,0,0.06)",
-          }}
-        >
-          <div
-            style={{
-              display: "inline-block",
-              background: "#eef2ff",
-              color: "#4338ca",
-              padding: "7px 12px",
-              borderRadius: "20px",
-              fontSize: "13px",
-              fontWeight: "700",
-              marginBottom: "12px",
-            }}
-          >
-            AI Voice Screening
+    <div className="sp-va-page">
+      <div className="sp-va-container">
+        {/* ================= HEADER ================= */}
+        <header className="sp-va-header">
+          <div>
+            <span className="sp-va-pill">AI VOICE SCREENING</span>
+            <h1>Voice Mental Health Assessment</h1>
+            <p>
+              Record a short natural voice sample. Swastprova analyzes
+              speech-related cues such as pauses, pacing, pitch variation, and
+              vocal energy to provide an early screening indicator.
+            </p>
           </div>
 
-          <h1
-            style={{
-              margin: "0 0 10px",
-              fontSize: "32px",
-              color: "#111827",
-            }}
+          <button
+            type="button"
+            className="sp-btn-secondary"
+            onClick={() => navigate("/health")}
           >
-            Voice Mental Health Assessment
-          </h1>
+            ← Back to Health
+          </button>
+        </header>
 
-          <p
-            style={{
-              margin: 0,
-              color: "#6b7280",
-              lineHeight: 1.7,
-              fontSize: "15px",
-            }}
-          >
-            Record a short natural voice sample. SWASTPROVA analyzes
-            speech-related indicators such as pauses, speech pattern,
-            pitch variation and voice energy to generate a screening
-            indicator.
-          </p>
+        {/* ================= PRIVACY NOTICE ================= */}
+        <div className="sp-va-notice">
+          <strong>Privacy &amp; Clinical Scope:</strong> This is an AI-assisted
+          screening tool. It does not diagnose depression, PTSD, anxiety, or
+          any medical condition, and should not be treated as clinical proof.
         </div>
 
-        {/* PRIVACY NOTICE */}
+        {/* ================= RECORDING WORKSPACE ================= */}
+        <section className="sp-va-recorder-card">
+          <div className="sp-va-rec-top">
+            <div className={`sp-va-mic-badge ${isRecording ? "live" : ""}`}>
+              <span className="sp-va-mic-dot" />
+              {isRecording ? "RECORDING LIVE" : "MICROPHONE READY"}
+            </div>
 
-        <div
-          style={{
-            background: "#eff6ff",
-            border: "1px solid #bfdbfe",
-            borderRadius: "14px",
-            padding: "16px",
-            marginBottom: "24px",
-            color: "#1e40af",
-            fontSize: "14px",
-            lineHeight: 1.6,
-          }}
-        >
-          <strong>Privacy & Safety:</strong> This is an AI-assisted
-          screening system. It does not diagnose depression, PTSD,
-          anxiety or any other medical condition. Voice indicators
-          should not be treated as clinical proof.
-        </div>
-
-        {/* RECORDING CARD */}
-
-        <div
-          style={{
-            background: "#ffffff",
-            borderRadius: "18px",
-            padding: "30px",
-            marginBottom: "24px",
-            boxShadow: "0 8px 30px rgba(0,0,0,0.06)",
-            textAlign: "center",
-          }}
-        >
-          <div
-            style={{
-              width: "110px",
-              height: "110px",
-              margin: "0 auto 20px",
-              borderRadius: "50%",
-              background: isRecording
-                ? "#fee2e2"
-                : "#eef2ff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "46px",
-            }}
-          >
-            {isRecording ? "🔴" : "🎙️"}
-          </div>
-
-          <h2
-            style={{
-              margin: "0 0 8px",
-              color: "#111827",
-            }}
-          >
-            {isRecording
-              ? "Recording in progress..."
-              : "Voice Recording"}
-          </h2>
-
-          <p
-            style={{
-              color: "#6b7280",
-              marginBottom: "20px",
-            }}
-          >
-            {isRecording
-              ? "Speak naturally about how you are feeling."
-              : "Record approximately 20–60 seconds of natural speech."}
-          </p>
-
-          <div
-            style={{
-              fontSize: "28px",
-              fontWeight: "700",
-              color: isRecording
-                ? "#dc2626"
-                : "#374151",
-              marginBottom: "20px",
-            }}
-          >
-            {formatTime(recordingTime)}
-          </div>
-
-          {!isRecording ? (
-            <button
-              onClick={startRecording}
-              style={{
-                border: "none",
-                background: "#4f46e5",
-                color: "#ffffff",
-                padding: "14px 28px",
-                borderRadius: "10px",
-                fontSize: "16px",
-                fontWeight: "600",
-                cursor: "pointer",
-              }}
-            >
-              🎙️ Start Recording
-            </button>
-          ) : (
-            <button
-              onClick={stopRecording}
-              style={{
-                border: "none",
-                background: "#dc2626",
-                color: "#ffffff",
-                padding: "14px 28px",
-                borderRadius: "10px",
-                fontSize: "16px",
-                fontWeight: "600",
-                cursor: "pointer",
-              }}
-            >
-              ⏹ Stop Recording
-            </button>
-          )}
-
-          {audioURL && !isRecording && (
             <div
-              style={{
-                marginTop: "25px",
-                padding: "20px",
-                background: "#f9fafb",
-                borderRadius: "12px",
-              }}
+              className={`sp-va-timer ${isRecording ? "live" : ""}`}
+              aria-live="polite"
             >
-              <p
-                style={{
-                  marginTop: 0,
-                  fontWeight: "600",
-                  color: "#374151",
-                }}
-              >
-                Recorded Voice
-              </p>
+              {formatTime(recordingTime)}
+            </div>
+          </div>
 
-              <audio
-                controls
-                src={audioURL}
-                style={{
-                  width: "100%",
-                  maxWidth: "500px",
-                }}
-              />
+          <div className="sp-va-rec-body">
+            <h2>
+              {isRecording
+                ? "Speak naturally at your own pace..."
+                : "Record a 20–60 second voice sample"}
+            </h2>
 
-              <div
-                style={{
-                  marginTop: "18px",
-                  display: "flex",
-                  justifyContent: "center",
-                  gap: "10px",
-                  flexWrap: "wrap",
-                }}
-              >
+            <p>
+              {isRecording
+                ? "Talk about how your week has been, what is on your mind, or how you are feeling today."
+                : "Find a quiet spot and speak naturally for at least 10 seconds."}
+            </p>
+
+            <div className="sp-va-rec-controls">
+              {!isRecording ? (
                 <button
+                  type="button"
+                  className="sp-btn-primary"
+                  onClick={startRecording}
+                >
+                  Start Recording →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="sp-btn-danger"
+                  onClick={stopRecording}
+                >
+                  Stop Recording
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* PLAYBACK & ANALYZE DRAWER */}
+          {audioURL && !isRecording && (
+            <div className="sp-va-playback">
+              <div className="sp-va-playback-head">
+                <strong>Recorded Voice Sample</strong>
+                <span>Duration: {formatTime(recordingTime)}</span>
+              </div>
+
+              <audio controls src={audioURL} className="sp-va-audio" />
+
+              <div className="sp-va-playback-actions">
+                <button
+                  type="button"
+                  className="sp-btn-primary"
                   onClick={analyzeVoice}
                   disabled={loading}
-                  style={{
-                    border: "none",
-                    background: loading
-                      ? "#9ca3af"
-                      : "#059669",
-                    color: "#ffffff",
-                    padding: "12px 22px",
-                    borderRadius: "9px",
-                    fontWeight: "600",
-                    cursor: loading
-                      ? "not-allowed"
-                      : "pointer",
-                  }}
                 >
                   {loading
-                    ? "🤖 Gemini Analyzing..."
-                    : "🤖 Analyze with Gemini"}
+                    ? "Analyzing Voice Sample..."
+                    : "Analyze Voice Sample →"}
                 </button>
 
                 <button
+                  type="button"
+                  className="sp-btn-secondary"
                   onClick={resetAssessment}
                   disabled={loading}
-                  style={{
-                    border: "1px solid #d1d5db",
-                    background: "#ffffff",
-                    color: "#374151",
-                    padding: "12px 22px",
-                    borderRadius: "9px",
-                    fontWeight: "600",
-                    cursor: loading
-                      ? "not-allowed"
-                      : "pointer",
-                  }}
                 >
                   Record Again
                 </button>
               </div>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* ERROR */}
-
+        {/* ================= ERROR ALERT ================= */}
         {error && (
-          <div
-            style={{
-              background: "#fff7ed",
-              border: "1px solid #fed7aa",
-              color: "#9a3412",
-              borderRadius: "12px",
-              padding: "15px",
-              marginBottom: "24px",
-              fontSize: "14px",
-              lineHeight: 1.6,
-            }}
-          >
+          <div className="sp-va-error" role="alert">
             {error}
           </div>
         )}
 
-        {/* RESULT */}
-
+        {/* ================= SCREENING RESULT ================= */}
         {result && (
-          <div
-            style={{
-              background: "#ffffff",
-              borderRadius: "18px",
-              padding: "30px",
-              boxShadow: "0 8px 30px rgba(0,0,0,0.06)",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "15px",
-                flexWrap: "wrap",
-                marginBottom: "20px",
-              }}
-            >
-              <h2
-                style={{
-                  margin: 0,
-                  color: "#111827",
-                }}
-              >
-                Voice Assessment Result
-              </h2>
+          <section className="sp-va-result-card">
+            <div className="sp-va-result-head">
+              <div>
+                <span className="sp-va-kicker">SCREENING REPORT</span>
+                <h2>Voice Assessment Result</h2>
+              </div>
 
               {saved && (
-                <span
-                  style={{
-                    background: "#dcfce7",
-                    color: "#166534",
-                    padding: "7px 12px",
-                    borderRadius: "20px",
-                    fontSize: "12px",
-                    fontWeight: "700",
-                  }}
-                >
-                  ✓ Saved to Monitoring
-                </span>
+                <span className="sp-va-saved-badge">✓ Saved to Monitoring</span>
               )}
             </div>
 
-            {/* GEMINI BADGE */}
-
-            <div
-              style={{
-                background: "#eef2ff",
-                border: "1px solid #c7d2fe",
-                color: "#3730a3",
-                padding: "12px",
-                borderRadius: "10px",
-                marginBottom: "20px",
-                fontSize: "13px",
-              }}
-            >
-              🤖 <strong>Gemini AI Analysis:</strong> The recorded
-              voice was processed through the SWASTPROVA backend for
-              AI-assisted voice screening.
-            </div>
-
-            {/* SCORES */}
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: "16px",
-                marginBottom: "24px",
-              }}
-            >
-              <div
-                style={{
-                  background: "#f9fafb",
-                  borderRadius: "14px",
-                  padding: "20px",
-                  textAlign: "center",
-                }}
-              >
-                <div
-                  style={{
-                    color: "#6b7280",
-                    fontSize: "14px",
-                    marginBottom: "8px",
-                  }}
-                >
-                  Voice Stress Indicator
+            {/* LINE-BY-LINE SCORE SUMMARY */}
+            <div className="sp-va-metrics-rows">
+              <div className="sp-va-metric-row">
+                <div>
+                  <strong>Voice Stress Indicator</strong>
+                  <small>Acoustic &amp; vocal tension screening index</small>
                 </div>
-
-                <div
-                  style={{
-                    fontSize: "36px",
-                    fontWeight: "800",
-                    color: "#4f46e5",
-                  }}
-                >
+                <span className="sp-va-score-val">
                   {result.voiceStressScore ?? "—"}
-                </div>
-
-                <div
-                  style={{
-                    color: "#9ca3af",
-                    fontSize: "12px",
-                  }}
-                >
-                  Screening indicator
-                </div>
+                </span>
               </div>
 
-              <div
-                style={{
-                  background: "#f9fafb",
-                  borderRadius: "14px",
-                  padding: "20px",
-                  textAlign: "center",
-                }}
-              >
-                <div
-                  style={{
-                    color: "#6b7280",
-                    fontSize: "14px",
-                    marginBottom: "8px",
-                  }}
-                >
-                  Dynamic Distress Score
+              <div className="sp-va-metric-row">
+                <div>
+                  <strong>Dynamic Distress Score</strong>
+                  <small>PS-94 longitudinal monitoring indicator</small>
                 </div>
-
-                <div
-                  style={{
-                    fontSize: "36px",
-                    fontWeight: "800",
-                    color: "#111827",
-                  }}
-                >
+                <span className="sp-va-score-val">
                   {result.distressScore ?? "—"}
-                </div>
-
-                <div
-                  style={{
-                    color: "#9ca3af",
-                    fontSize: "12px",
-                  }}
-                >
-                  PS-94 monitoring indicator
-                </div>
+                </span>
               </div>
 
-              <div
-                style={{
-                  background: getRiskBackground(
-                    result.riskLevel
-                  ),
-                  borderRadius: "14px",
-                  padding: "20px",
-                  textAlign: "center",
-                }}
-              >
-                <div
-                  style={{
-                    color: "#6b7280",
-                    fontSize: "14px",
-                    marginBottom: "8px",
-                  }}
-                >
-                  Risk Level
+              <div className="sp-va-metric-row last">
+                <div>
+                  <strong>Overall Screening Band</strong>
+                  <small>Based on vocal markers and speech patterns</small>
                 </div>
-
-                <div
-                  style={{
-                    fontSize: "28px",
-                    fontWeight: "800",
-                    color: getRiskColor(
-                      result.riskLevel
-                    ),
-                  }}
+                <span
+                  className={`sp-va-risk-pill ${getRiskBadgeClass(
+                    result.riskLevel
+                  )}`}
                 >
                   {result.riskLevel || "Unknown"}
-                </div>
+                </span>
               </div>
             </div>
 
-            {/* VOICE METRICS */}
-
-            {result.voiceMetrics && (
-              <div style={{ marginBottom: "24px" }}>
-                <h3 style={{ color: "#111827" }}>
-                  Voice Indicators
-                </h3>
-
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns:
-                      "repeat(auto-fit, minmax(180px, 1fr))",
-                    gap: "12px",
-                  }}
-                >
-                  {Object.entries(result.voiceMetrics).map(
-                    ([key, value]) => (
-                      <div
-                        key={key}
-                        style={{
-                          border: "1px solid #e5e7eb",
-                          borderRadius: "10px",
-                          padding: "14px",
-                        }}
-                      >
-                        <div
-                          style={{
-                            color: "#6b7280",
-                            fontSize: "13px",
-                            marginBottom: "5px",
-                            textTransform: "capitalize",
-                          }}
-                        >
-                          {key.replace(
-                            /([A-Z])/g,
-                            " $1"
-                          )}
-                        </div>
-
-                        <strong
-                          style={{
-                            color: "#374151",
-                          }}
-                        >
-                          {value}
-                        </strong>
-                      </div>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* INDICATORS */}
-
-            {Array.isArray(result.indicators) &&
-              result.indicators.length > 0 && (
-                <div style={{ marginBottom: "24px" }}>
-                  <h3 style={{ color: "#111827" }}>
-                    Detected Indicators
-                  </h3>
-
-                  <ul
-                    style={{
-                      paddingLeft: "20px",
-                      color: "#4b5563",
-                      lineHeight: 1.8,
-                    }}
-                  >
-                    {result.indicators.map(
-                      (item, index) => (
-                        <li key={index}>{item}</li>
-                      )
-                    )}
-                  </ul>
-                </div>
-              )}
-
-            {/* SUMMARY */}
-
+            {/* AI SUMMARY */}
             {result.summary && (
-              <div
-                style={{
-                  background: "#f9fafb",
-                  borderRadius: "12px",
-                  padding: "18px",
-                  marginBottom: "20px",
-                  color: "#374151",
-                  lineHeight: 1.7,
-                }}
-              >
+              <div className="sp-va-summary-box">
                 <strong>AI Screening Summary</strong>
-
-                <p
-                  style={{
-                    marginBottom: 0,
-                    marginTop: "8px",
-                  }}
-                >
-                  {result.summary}
-                </p>
+                <p>{result.summary}</p>
               </div>
             )}
 
-            {/* RECOMMENDATIONS */}
-
+            {/* RECOMMENDED SUPPORT */}
             {Array.isArray(result.recommendedSupport) &&
               result.recommendedSupport.length > 0 && (
-                <div
-                  style={{
-                    background: "#f0fdf4",
-                    border: "1px solid #bbf7d0",
-                    borderRadius: "14px",
-                    padding: "20px",
-                    marginBottom: "20px",
-                  }}
-                >
-                  <h3
-                    style={{
-                      marginTop: 0,
-                      color: "#166534",
-                    }}
-                  >
-                    Recommended Support
-                  </h3>
-
-                  <ul
-                    style={{
-                      paddingLeft: "20px",
-                      color: "#166534",
-                      lineHeight: 1.8,
-                    }}
-                  >
-                    {result.recommendedSupport.map(
-                      (item, index) => (
-                        <li key={index}>{item}</li>
-                      )
-                    )}
+                <div className="sp-va-support-box">
+                  <h3>Recommended Next Steps</h3>
+                  <ul>
+                    {result.recommendedSupport.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
                   </ul>
                 </div>
               )}
 
-            {/* HIGH / CRITICAL */}
-
-            {["high", "critical"].includes(
-              String(result.riskLevel || "").toLowerCase()
-            ) && (
-              <div
-                style={{
-                  background: "#fef2f2",
-                  border: "1px solid #fecaca",
-                  color: "#991b1b",
-                  padding: "18px",
-                  borderRadius: "14px",
-                  marginBottom: "20px",
-                  lineHeight: 1.6,
-                }}
-              >
-                <strong>
-                  ⚠️ Elevated Distress Indicator
-                </strong>
-
-                <p
-                  style={{
-                    marginBottom: 0,
-                  }}
+            {/* SEE MORE DRAWER FOR ACOUSTIC METRICS & INDICATORS */}
+            {(result.voiceMetrics ||
+              (Array.isArray(result.indicators) &&
+                result.indicators.length > 0)) && (
+              <div className="sp-va-drawer-wrap">
+                <button
+                  type="button"
+                  className="sp-btn-seemore"
+                  onClick={() => setShowDetailedMetrics((prev) => !prev)}
+                  aria-expanded={showDetailedMetrics}
                 >
-                  The screening result indicates elevated
-                  distress-related markers. Consider timely
-                  professional support and appropriate safety
-                  assessment.
+                  {showDetailedMetrics
+                    ? "Hide detailed vocal indicators −"
+                    : "See detailed vocal indicators +"}
+                </button>
+
+                {showDetailedMetrics && (
+                  <div className="sp-va-drawer-content">
+                    {result.voiceMetrics &&
+                      Object.keys(result.voiceMetrics).length > 0 && (
+                        <div className="sp-va-subblock">
+                          <h4>Vocal Parameters</h4>
+                          <div className="sp-va-param-list">
+                            {Object.entries(result.voiceMetrics).map(
+                              ([key, value]) => (
+                                <div key={key} className="sp-va-param-row">
+                                  <span>
+                                    {key.replace(/([A-Z])/g, " $1")}
+                                  </span>
+                                  <strong>{value}</strong>
+                                </div>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                    {Array.isArray(result.indicators) &&
+                      result.indicators.length > 0 && (
+                        <div className="sp-va-subblock">
+                          <h4>Detected Speech Indicators</h4>
+                          <ul>
+                            {result.indicators.map((item, index) => (
+                              <li key={index}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* HIGH / CRITICAL ESCALATION CALLOUT */}
+            {isElevated && (
+              <div className="sp-va-alert-box">
+                <strong>Elevated Distress Indicator</strong>
+                <p>
+                  This screening indicates elevated distress-related markers.
+                  Please consider speaking with a qualified psychologist or
+                  reaching out to support services.
                 </p>
 
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "10px",
-                    flexWrap: "wrap",
-                    marginTop: "15px",
-                  }}
-                >
+                <div className="sp-va-alert-btns">
                   <button
-                    onClick={() =>
-                      navigate("/psychologists")
-                    }
-                    style={{
-                      border: "none",
-                      background: "#dc2626",
-                      color: "#fff",
-                      padding: "11px 18px",
-                      borderRadius: "8px",
-                      fontWeight: "700",
-                      cursor: "pointer",
-                    }}
+                    type="button"
+                    className="sp-btn-danger"
+                    onClick={() => navigate("/psychologists")}
                   >
-                    Talk to Psychologist
+                    Talk to Psychologist →
                   </button>
-
                   <button
-                    onClick={() =>
-                      navigate("/emergency-support")
-                    }
-                    style={{
-                      border:
-                        "1px solid #dc2626",
-                      background: "#fff",
-                      color: "#dc2626",
-                      padding: "11px 18px",
-                      borderRadius: "8px",
-                      fontWeight: "700",
-                      cursor: "pointer",
-                    }}
+                    type="button"
+                    className="sp-btn-secondary"
+                    onClick={() => navigate("/emergency-support")}
                   >
                     Emergency Support
                   </button>
-
                   <button
-                    onClick={() =>
-                      navigate("/protection-support")
-                    }
-                    style={{
-                      border:
-                        "1px solid #7f1d1d",
-                      background: "#fff",
-                      color: "#7f1d1d",
-                      padding: "11px 18px",
-                      borderRadius: "8px",
-                      fontWeight: "700",
-                      cursor: "pointer",
-                    }}
+                    type="button"
+                    className="sp-btn-secondary"
+                    onClick={() => navigate("/protection-support")}
                   >
                     Protection Support
                   </button>
@@ -1053,88 +557,525 @@ export default function VoiceAssessment() {
               </div>
             )}
 
-            {/* MONITORING BUTTONS */}
-
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                flexWrap: "wrap",
-                marginBottom: "20px",
-              }}
-            >
+            {/* MONITORING ACTIONS */}
+            <div className="sp-va-footer-actions">
               <button
-                onClick={() =>
-                  navigate("/progress")
-                }
-                style={{
-                  border: "none",
-                  background: "#4f46e5",
-                  color: "#fff",
-                  padding: "12px 18px",
-                  borderRadius: "9px",
-                  fontWeight: "700",
-                  cursor: "pointer",
-                }}
+                type="button"
+                className="sp-btn-primary"
+                onClick={() => navigate("/progress")}
               >
-                📈 View Distress Progress
+                View Distress Progress →
               </button>
-
               <button
-                onClick={() =>
-                  navigate("/distress-prediction")
-                }
-                style={{
-                  border:
-                    "1px solid #c7d2fe",
-                  background: "#eef2ff",
-                  color: "#3730a3",
-                  padding: "12px 18px",
-                  borderRadius: "9px",
-                  fontWeight: "700",
-                  cursor: "pointer",
-                }}
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => navigate("/distress-prediction")}
               >
-                🔮 View Prediction
+                View Prediction
               </button>
-
               <button
-                onClick={() =>
-                  navigate("/victim-case-dashboard")
-                }
-                style={{
-                  border:
-                    "1px solid #d1d5db",
-                  background: "#fff",
-                  color: "#374151",
-                  padding: "12px 18px",
-                  borderRadius: "9px",
-                  fontWeight: "700",
-                  cursor: "pointer",
-                }}
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => navigate("/victim-case-dashboard")}
               >
-                📋 Case Dashboard
+                Case Dashboard
               </button>
             </div>
 
-            {/* DISCLAIMER */}
-
-            <div
-              style={{
-                background: "#f9fafb",
-                borderRadius: "12px",
-                padding: "15px",
-                color: "#6b7280",
-                fontSize: "13px",
-                lineHeight: 1.6,
-              }}
-            >
+            <p className="sp-va-disclaimer">
               {result.message ||
-                "Voice analysis is an AI-assisted screening indicator and should not be treated as a medical diagnosis. Professional assessment should be used for clinical decisions."}
-            </div>
-          </div>
+                "Voice analysis provides an AI-assisted screening indicator and is not a medical diagnosis. Consult a qualified professional for clinical decisions."}
+            </p>
+          </section>
         )}
       </div>
+
+      <style>{`
+        .sp-va-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          padding: 44px 20px 76px;
+          color: #1c2523;
+        }
+
+        .sp-va-container {
+          max-width: 900px;
+          margin: 0 auto;
+        }
+
+        /* BUTTONS */
+        .sp-btn-primary {
+          padding: 13px 22px;
+          border-radius: 10px;
+          border: 1.5px solid #183f39;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.92rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sp-btn-primary:hover:not(:disabled) {
+          background-color: #24574f;
+        }
+
+        .sp-btn-primary:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .sp-btn-secondary {
+          padding: 12px 18px;
+          border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          color: #183f39;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sp-btn-secondary:hover:not(:disabled) {
+          border-color: #183f39;
+          background-color: #f4f7f5;
+        }
+
+        .sp-btn-danger {
+          padding: 13px 22px;
+          border-radius: 10px;
+          border: none;
+          background-color: #b91c1c;
+          color: #ffffff;
+          font-size: 0.92rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sp-btn-seemore {
+          padding: 10px 16px;
+          border-radius: 9px;
+          border: 1px solid #183f39;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.88rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        /* HEADER */
+        .sp-va-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 20px;
+          margin-bottom: 24px;
+        }
+
+        .sp-va-pill {
+          display: inline-block;
+          padding: 5px 13px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          margin-bottom: 12px;
+        }
+
+        .sp-va-header h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.9rem, 3.8vw, 2.7rem);
+          line-height: 1.15;
+          margin-bottom: 10px;
+        }
+
+        .sp-va-header p {
+          max-width: 650px;
+          font-size: 0.98rem;
+          line-height: 1.65;
+          color: #4e5d59;
+        }
+
+        /* NOTICE */
+        .sp-va-notice {
+          padding: 15px 18px;
+          border-radius: 12px;
+          background-color: #f3f1ec;
+          border: 1px solid #e3e0d8;
+          color: #364542;
+          font-size: 0.9rem;
+          line-height: 1.6;
+          margin-bottom: 24px;
+        }
+
+        /* RECORDER CARD */
+        .sp-va-recorder-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 18px;
+          padding: 28px 30px;
+          margin-bottom: 24px;
+          box-shadow: 0 8px 24px rgba(24, 63, 57, 0.05);
+        }
+
+        .sp-va-rec-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding-bottom: 18px;
+          margin-bottom: 22px;
+          border-bottom: 1px solid #eeece6;
+        }
+
+        .sp-va-mic-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 12px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.76rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+        }
+
+        .sp-va-mic-badge.live {
+          background-color: #fee2e2;
+          color: #b91c1c;
+        }
+
+        .sp-va-mic-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background-color: currentColor;
+        }
+
+        .sp-va-timer {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.75rem;
+          font-weight: 700;
+          color: #1c2523;
+        }
+
+        .sp-va-timer.live {
+          color: #b91c1c;
+        }
+
+        .sp-va-rec-body h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.4rem;
+          margin-bottom: 8px;
+        }
+
+        .sp-va-rec-body p {
+          font-size: 0.95rem;
+          color: #4e5d59;
+          margin-bottom: 22px;
+        }
+
+        .sp-va-playback {
+          margin-top: 24px;
+          padding: 20px;
+          border-radius: 14px;
+          background-color: #faf9f6;
+          border: 1px solid #e3e0d8;
+        }
+
+        .sp-va-playback-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 12px;
+          font-size: 0.9rem;
+        }
+
+        .sp-va-playback-head span {
+          color: #5c6e69;
+          font-size: 0.84rem;
+        }
+
+        .sp-va-audio {
+          width: 100%;
+          margin-bottom: 16px;
+        }
+
+        .sp-va-playback-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        /* ERROR */
+        .sp-va-error {
+          padding: 14px 16px;
+          border-radius: 12px;
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+          font-size: 0.92rem;
+          margin-bottom: 24px;
+        }
+
+        /* RESULT CARD */
+        .sp-va-result-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 18px;
+          padding: 28px 30px;
+        }
+
+        .sp-va-result-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding-bottom: 18px;
+          margin-bottom: 20px;
+          border-bottom: 1px solid #eeece6;
+        }
+
+        .sp-va-kicker {
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #183f39;
+          margin-bottom: 4px;
+        }
+
+        .sp-va-result-head h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.5rem;
+        }
+
+        .sp-va-saved-badge {
+          padding: 5px 12px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.8rem;
+          font-weight: 700;
+        }
+
+        .sp-va-metrics-rows {
+          border: 1px solid #eae7df;
+          border-radius: 12px;
+          overflow: hidden;
+          margin-bottom: 20px;
+        }
+
+        .sp-va-metric-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          padding: 16px 20px;
+          border-bottom: 1px solid #eae7df;
+          background-color: #faf9f6;
+        }
+
+        .sp-va-metric-row.last {
+          border-bottom: none;
+        }
+
+        .sp-va-metric-row strong {
+          display: block;
+          font-size: 0.98rem;
+          color: #1c2523;
+        }
+
+        .sp-va-metric-row small {
+          font-size: 0.84rem;
+          color: #5c6e69;
+        }
+
+        .sp-va-score-val {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.65rem;
+          font-weight: 700;
+          color: #183f39;
+        }
+
+        .sp-va-risk-pill {
+          padding: 5px 13px;
+          border-radius: 999px;
+          font-size: 0.84rem;
+          font-weight: 700;
+        }
+
+        .sp-va-risk-pill.low {
+          background-color: #e6efe9;
+          color: #183f39;
+        }
+        .sp-va-risk-pill.moderate {
+          background-color: #fef3c7;
+          color: #92400e;
+        }
+        .sp-va-risk-pill.high {
+          background-color: #ffedd5;
+          color: #9a3412;
+        }
+        .sp-va-risk-pill.critical {
+          background-color: #fee2e2;
+          color: #991b1b;
+        }
+        .sp-va-risk-pill.neutral {
+          background-color: #f3f1ec;
+          color: #4e5d59;
+        }
+
+        .sp-va-summary-box,
+        .sp-va-support-box {
+          padding: 18px 20px;
+          border-radius: 12px;
+          margin-bottom: 18px;
+        }
+
+        .sp-va-summary-box {
+          background-color: #faf9f6;
+          border: 1px solid #eae7df;
+        }
+
+        .sp-va-summary-box strong {
+          display: block;
+          font-size: 0.92rem;
+          color: #183f39;
+          margin-bottom: 6px;
+        }
+
+        .sp-va-summary-box p {
+          font-size: 0.94rem;
+          line-height: 1.65;
+          color: #364542;
+        }
+
+        .sp-va-support-box {
+          background-color: #f2f8f5;
+          border: 1px solid #c3d9ce;
+        }
+
+        .sp-va-support-box h3 {
+          font-size: 1rem;
+          color: #183f39;
+          margin-bottom: 8px;
+        }
+
+        .sp-va-support-box ul {
+          padding-left: 20px;
+          color: #1c2523;
+          font-size: 0.92rem;
+          line-height: 1.7;
+        }
+
+        .sp-va-drawer-wrap {
+          margin-bottom: 20px;
+        }
+
+        .sp-va-drawer-content {
+          margin-top: 14px;
+          padding: 18px;
+          border-radius: 12px;
+          background-color: #faf9f6;
+          border: 1px solid #eae7df;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .sp-va-subblock h4 {
+          font-size: 0.82rem;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #183f39;
+          margin-bottom: 8px;
+        }
+
+        .sp-va-param-list {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .sp-va-param-row {
+          display: flex;
+          justify-content: space-between;
+          padding: 8px 12px;
+          border-radius: 8px;
+          background-color: #ffffff;
+          border: 1px solid #eeece6;
+          font-size: 0.9rem;
+          text-transform: capitalize;
+        }
+
+        .sp-va-subblock ul {
+          padding-left: 20px;
+          font-size: 0.9rem;
+          line-height: 1.65;
+          color: #364542;
+        }
+
+        .sp-va-alert-box {
+          padding: 18px 20px;
+          border-radius: 12px;
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #991b1b;
+          margin-bottom: 20px;
+        }
+
+        .sp-va-alert-box strong {
+          display: block;
+          font-size: 0.98rem;
+          margin-bottom: 6px;
+        }
+
+        .sp-va-alert-box p {
+          font-size: 0.92rem;
+          line-height: 1.6;
+          margin-bottom: 14px;
+        }
+
+        .sp-va-alert-btns,
+        .sp-va-footer-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .sp-va-footer-actions {
+          margin-bottom: 18px;
+        }
+
+        .sp-va-disclaimer {
+          font-size: 0.82rem;
+          line-height: 1.6;
+          color: #5c6e69;
+        }
+
+        @media (max-width: 720px) {
+          .sp-va-header {
+            flex-direction: column;
+          }
+
+          .sp-va-recorder-card,
+          .sp-va-result-card {
+            padding: 22px 18px;
+          }
+
+          .sp-va-playback-actions button,
+          .sp-va-footer-actions button,
+          .sp-va-alert-btns button {
+            width: 100%;
+          }
+        }
+      `}</style>
     </div>
   );
 }

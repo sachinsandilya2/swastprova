@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   collection,
-  getDocs,
-  query,
-  orderBy,
-  doc,
-  updateDoc,
   deleteDoc,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  updateDoc,
 } from "firebase/firestore";
 import { db } from "../firebase";
 
@@ -14,10 +14,18 @@ export default function AdminDashboard() {
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(null);
+  const [banner, setBanner] = useState({ type: "", text: "" });
 
   const [search, setSearch] = useState("");
   const [filterRole, setFilterRole] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+
+  const showBanner = (type, text) => {
+    setBanner({ type, text });
+    setTimeout(() => {
+      setBanner({ type: "", text: "" });
+    }, 3500);
+  };
 
   const fetchProviders = async () => {
     try {
@@ -38,7 +46,7 @@ export default function AdminDashboard() {
       setProviders(data);
     } catch (error) {
       console.error("Error fetching providers:", error);
-      alert("Providers load nahi ho paaye.");
+      showBanner("error", "Unable to load provider applications.");
     } finally {
       setLoading(false);
     }
@@ -62,26 +70,25 @@ export default function AdminDashboard() {
         )
       );
 
-      alert(
+      showBanner(
+        "success",
         status === "approved"
-          ? "Provider approved successfully."
-          : "Provider rejected."
+          ? "Provider approved and published."
+          : "Provider application marked as rejected."
       );
     } catch (error) {
       console.error("Error updating status:", error);
-      alert("Status update nahi ho paaya.");
+      showBanner("error", "Failed to update provider status.");
     } finally {
       setUpdating(null);
     }
   };
 
-  /* ================= DELETE PROVIDER ================= */
-
   const deleteProvider = async (id, name) => {
     const confirmDelete = window.confirm(
       `Are you sure you want to permanently delete ${
         name || "this provider"
-      }?\n\nThis application will be deleted from the database.`
+      }?\n\nThis application will be removed from the database.`
     );
 
     if (!confirmDelete) return;
@@ -95,2283 +102,768 @@ export default function AdminDashboard() {
         prev.filter((provider) => provider.id !== id)
       );
 
-      alert("Provider deleted successfully.");
+      showBanner("success", "Provider application deleted permanently.");
     } catch (error) {
       console.error("Error deleting provider:", error);
-      alert("Provider delete nahi ho paaya.");
+      showBanner("error", "Failed to delete provider application.");
     } finally {
       setUpdating(null);
     }
   };
 
-  const mentors = providers.filter(
-    (provider) => provider.role === "mentor"
-  );
-
-  const psychologists = providers.filter(
-    (provider) => provider.role === "psychologist"
-  );
-
-  const pending = providers.filter(
-    (provider) => provider.status === "pending"
-  );
-
-  const approved = providers.filter(
-    (provider) => provider.status === "approved"
-  );
-
-  const rejected = providers.filter(
-    (provider) => provider.status === "rejected"
-  );
+  const mentors = providers.filter((p) => p.role === "mentor");
+  const psychologists = providers.filter((p) => p.role === "psychologist");
+  const pending = providers.filter((p) => p.status === "pending");
+  const approved = providers.filter((p) => p.status === "approved");
 
   const filteredProviders = useMemo(() => {
     return providers.filter((provider) => {
       const searchText = search.toLowerCase().trim();
 
       const matchesSearch =
+        !searchText ||
         provider.name?.toLowerCase().includes(searchText) ||
         provider.email?.toLowerCase().includes(searchText) ||
-        provider.specialization
-          ?.toLowerCase()
-          .includes(searchText);
+        provider.specialization?.toLowerCase().includes(searchText);
 
       const matchesRole =
-        filterRole === "all" ||
-        provider.role === filterRole;
+        filterRole === "all" || provider.role === filterRole;
 
       const matchesStatus =
-        filterStatus === "all" ||
-        provider.status === filterStatus;
+        filterStatus === "all" || provider.status === filterStatus;
 
-      return (
-        matchesSearch &&
-        matchesRole &&
-        matchesStatus
-      );
+      return matchesSearch && matchesRole && matchesStatus;
     });
-  }, [
-    providers,
-    search,
-    filterRole,
-    filterStatus,
-  ]);
+  }, [providers, search, filterRole, filterStatus]);
 
   return (
-    <div className="admin-page">
-
+    <div className="sp-admin-page">
       {/* ================= TOP HEADER ================= */}
-
-      <header className="admin-header">
-
-        <div className="admin-header-inner">
-
-          <div className="admin-brand">
-
-            <div className="admin-logo">
-              🌱
-            </div>
-
-            <div className="admin-brand-text">
-
-              <h1>
-                Swastprova Admin
-              </h1>
-
-              <p>
-                Provider Management Dashboard
-              </p>
-
-            </div>
-
+      <header className="sp-admin-header">
+        <div className="sp-container sp-admin-header-row">
+          <div>
+            <span className="sp-pill">ADMIN CONSOLE</span>
+            <h1>Provider Applications</h1>
+            <p>
+              Verify mentor and psychologist credentials before profiles go
+              live on Swastprova.
+            </p>
           </div>
 
           <button
+            type="button"
             onClick={fetchProviders}
             disabled={loading}
-            className="refresh-button"
+            className="sp-btn-secondary"
           >
-
-            <span
-              className={
-                loading
-                  ? "refresh-icon spinning"
-                  : "refresh-icon"
-              }
-            >
-              ↻
-            </span>
-
-            {loading
-              ? "Refreshing..."
-              : "Refresh"}
-
+            {loading ? "Refreshing..." : "↻ Refresh List"}
           </button>
-
         </div>
-
       </header>
 
+      {/* ================= MAIN BODY ================= */}
+      <main className="sp-container sp-admin-body">
+        {banner.text && (
+          <div
+            className={`sp-banner ${
+              banner.type === "error" ? "error" : "success"
+            }`}
+            role={banner.type === "error" ? "alert" : "status"}
+          >
+            {banner.text}
+          </div>
+        )}
 
-      {/* ================= MAIN ================= */}
-
-      <main className="admin-main">
-
-        {/* WELCOME */}
-
-        <div className="admin-welcome">
-
-          <div>
-
-            <p className="admin-label">
-              Admin Panel
-            </p>
-
-            <h2>
-              Provider Applications
-            </h2>
-
-            <p className="admin-description">
-              Review mentor and psychologist applications
-              before they become visible on Swastprova.
-            </p>
-
+        {/* KPI SUMMARY STRIP */}
+        <section className="sp-stats-grid">
+          <div className="sp-stat-card">
+            <span className="sp-kicker">TOTAL APPLICATIONS</span>
+            <strong>{providers.length}</strong>
+            <small>All submitted profiles</small>
           </div>
 
-
-          <div className="total-applications">
-
-            Total Applications:{" "}
-
-            <strong>
-              {providers.length}
-            </strong>
-
+          <div className="sp-stat-card">
+            <span className="sp-kicker">MENTORS</span>
+            <strong>{mentors.length}</strong>
+            <small>Peer &amp; career mentors</small>
           </div>
 
+          <div className="sp-stat-card">
+            <span className="sp-kicker">PSYCHOLOGISTS</span>
+            <strong>{psychologists.length}</strong>
+            <small>Clinical professionals</small>
+          </div>
+
+          <div className="sp-stat-card highlight">
+            <span className="sp-kicker">PENDING REVIEW</span>
+            <strong>{pending.length}</strong>
+            <small>Awaiting approval</small>
+          </div>
+
+          <div className="sp-stat-card">
+            <span className="sp-kicker">APPROVED LIVE</span>
+            <strong>{approved.length}</strong>
+            <small>Active on directory</small>
+          </div>
+        </section>
+
+        {/* FILTER & SEARCH BAR */}
+        <section className="sp-filter-bar">
+          <input
+            type="text"
+            placeholder="Search by name, email, or specialization..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="sp-search-input"
+          />
+
+          <select
+            value={filterRole}
+            onChange={(e) => setFilterRole(e.target.value)}
+            className="sp-select"
+            aria-label="Filter by role"
+          >
+            <option value="all">All Roles</option>
+            <option value="mentor">Mentors</option>
+            <option value="psychologist">Psychologists</option>
+          </select>
+
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="sp-select"
+            aria-label="Filter by status"
+          >
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </section>
+
+        <div className="sp-results-meta">
+          Showing <strong>{filteredProviders.length}</strong> application
+          {filteredProviders.length !== 1 ? "s" : ""}
         </div>
 
-
-        {/* ================= STATISTICS ================= */}
-
-        <div className="stats-grid">
-
-          <StatCard
-            icon="👥"
-            title="Total Providers"
-            value={providers.length}
-            description="All applications"
-          />
-
-          <StatCard
-            icon="🎓"
-            title="Mentors"
-            value={mentors.length}
-            description="Mentor applications"
-          />
-
-          <StatCard
-            icon="🧠"
-            title="Psychologists"
-            value={psychologists.length}
-            description="Professional applications"
-          />
-
-          <StatCard
-            icon="⏳"
-            title="Pending"
-            value={pending.length}
-            description="Waiting for review"
-            highlight
-          />
-
-          <StatCard
-            icon="✓"
-            title="Approved"
-            value={approved.length}
-            description="Active providers"
-          />
-
-        </div>
-
-
-        {/* ================= FILTER ================= */}
-
-        <div className="filter-panel">
-
-          <div className="filter-row">
-
-            {/* SEARCH */}
-
-            <div className="search-wrapper">
-
-              <span className="search-icon">
-                🔍
-              </span>
-
-              <input
-                type="text"
-                placeholder="Search by name, email or specialization..."
-                value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
-                }
-                className="search-input"
-              />
-
-            </div>
-
-
-            {/* ROLE */}
-
-            <select
-              value={filterRole}
-              onChange={(e) =>
-                setFilterRole(e.target.value)
-              }
-              className="filter-select"
-            >
-
-              <option value="all">
-                All Roles
-              </option>
-
-              <option value="mentor">
-                Mentors
-              </option>
-
-              <option value="psychologist">
-                Psychologists
-              </option>
-
-            </select>
-
-
-            {/* STATUS */}
-
-            <select
-              value={filterStatus}
-              onChange={(e) =>
-                setFilterStatus(e.target.value)
-              }
-              className="filter-select"
-            >
-
-              <option value="all">
-                All Status
-              </option>
-
-              <option value="pending">
-                Pending
-              </option>
-
-              <option value="approved">
-                Approved
-              </option>
-
-              <option value="rejected">
-                Rejected
-              </option>
-
-            </select>
-
-          </div>
-
-
-          <div className="showing-count">
-
-            Showing{" "}
-
-            <strong>
-              {filteredProviders.length}
-            </strong>{" "}
-
-            application
-            {filteredProviders.length !== 1
-              ? "s"
-              : ""}
-
-          </div>
-
-        </div>
-
-
-        {/* ================= APPLICATION LIST ================= */}
-
-        <div className="application-list">
-
+        {/* APPLICATION LIST */}
+        <section className="sp-app-list">
           {loading ? (
-
-            <LoadingState />
-
+            <div className="sp-state-card">
+              <div className="sp-spinner" />
+              <h3>Loading applications...</h3>
+              <p>Fetching provider submissions from Firestore.</p>
+            </div>
           ) : filteredProviders.length === 0 ? (
-
-            <EmptyState />
-
+            <div className="sp-state-card">
+              <h3>No applications found</h3>
+              <p>Try adjusting your search term or status filters.</p>
+            </div>
           ) : (
-
             filteredProviders.map((provider) => (
-
-              <ProviderCard
+              <ProviderRow
                 key={provider.id}
                 provider={provider}
                 updating={updating}
                 updateStatus={updateStatus}
                 deleteProvider={deleteProvider}
               />
-
             ))
-
           )}
-
-        </div>
-
-
-        {/* FOOTER */}
-
-        {!loading &&
-          filteredProviders.length > 0 && (
-
-            <div className="admin-footer">
-
-              End of applications
-
-            </div>
-
-          )}
-
+        </section>
       </main>
 
-
-      {/* ================= RESPONSIVE CSS ================= */}
-
       <style>{`
-
-        * {
-          box-sizing: border-box;
+        .sp-admin-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          color: #1c2523;
+          padding-bottom: 76px;
         }
 
-        html,
-        body,
-        #root {
-          width: 100%;
-          max-width: 100%;
-          overflow-x: hidden;
-        }
-
-
-        .admin-page {
-          width: 100%;
-          min-height: 100vh;
-
-          background: #f8fafc;
-
-          color: #0f172a;
-
-          overflow-x: hidden;
-        }
-
-
-        /* ================= HEADER ================= */
-
-        .admin-header {
-          width: 100%;
-
-          background: #ffffff;
-
-          border-bottom:
-            1px solid #e2e8f0;
-
-          position: sticky;
-          top: 0;
-
-          z-index: 30;
-        }
-
-
-        .admin-header-inner {
-          width: 100%;
-          max-width: 1280px;
-
+        .sp-container {
+          width: 92%;
+          max-width: 1180px;
           margin: 0 auto;
+        }
 
-          padding:
-            16px 32px;
+        /* HEADER */
+        .sp-admin-header {
+          padding: 44px 0 36px;
+          background-color: #faf9f6;
+          border-bottom: 1px solid #e3e0d8;
+        }
 
+        .sp-admin-header-row {
           display: flex;
-
-          align-items: center;
-
           justify-content: space-between;
-
+          align-items: flex-start;
+          flex-wrap: wrap;
           gap: 20px;
         }
 
-
-        .admin-brand {
-          display: flex;
-
-          align-items: center;
-
-          gap: 12px;
-
-          min-width: 0;
-        }
-
-
-        .admin-logo {
-          width: 50px;
-          height: 50px;
-
-          flex-shrink: 0;
-
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          border-radius: 16px;
-
-          background:
-            linear-gradient(
-              135deg,
-              #2563eb,
-              #7c3aed
-            );
-
-          font-size: 24px;
-
-          box-shadow:
-            0 8px 20px
-            rgba(37,99,235,0.18);
-        }
-
-
-        .admin-brand-text {
-          min-width: 0;
-        }
-
-
-        .admin-brand-text h1 {
-          margin: 0;
-
-          color: #0f172a;
-
-          font-size: 23px;
-
-          font-weight: 900;
-
-          line-height: 1.2;
-
-          word-break: normal;
-          overflow-wrap: normal;
-        }
-
-
-        .admin-brand-text p {
-          margin: 3px 0 0;
-
-          color: #64748b;
-
-          font-size: 13px;
-
-          line-height: 1.4;
-        }
-
-
-        /* REFRESH */
-
-        .refresh-button {
-          flex-shrink: 0;
-
-          display: flex;
-
-          align-items: center;
-          justify-content: center;
-
-          gap: 8px;
-
-          padding:
-            12px 20px;
-
-          border: none;
-
-          border-radius: 12px;
-
-          background: #0f172a;
-
-          color: white;
-
-          font-family: inherit;
-
-          font-size: 14px;
-
+        .sp-pill,
+        .sp-kicker {
+          display: inline-block;
+          font-size: 0.72rem;
           font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #183f39;
+          text-transform: uppercase;
+        }
 
+        .sp-pill {
+          padding: 5px 13px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          margin-bottom: 10px;
+        }
+
+        .sp-admin-header h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.95rem, 3.8vw, 2.75rem);
+          margin-bottom: 6px;
+        }
+
+        .sp-admin-header p {
+          font-size: 0.96rem;
+          color: #4e5d59;
+          max-width: 600px;
+        }
+
+        .sp-btn-secondary {
+          padding: 11px 18px;
+          border-radius: 10px;
+          border: 1px solid #183f39;
+          background-color: #ffffff;
+          color: #183f39;
+          font-size: 0.9rem;
+          font-weight: 600;
           cursor: pointer;
-
-          transition: 0.2s ease;
+          white-space: nowrap;
         }
 
-
-        .refresh-button:hover {
-          background: #1e293b;
+        .sp-btn-secondary:hover:not(:disabled) {
+          background-color: #e6efe9;
         }
 
-
-        .refresh-button:disabled {
+        .sp-btn-secondary:disabled {
           opacity: 0.6;
-
           cursor: not-allowed;
         }
 
-
-        .refresh-icon {
-          font-size: 20px;
-          line-height: 1;
+        /* BODY */
+        .sp-admin-body {
+          padding-top: 30px;
         }
 
-
-        .spinning {
-          animation:
-            spin 0.8s linear infinite;
+        .sp-banner {
+          padding: 13px 16px;
+          border-radius: 10px;
+          font-size: 0.9rem;
+          font-weight: 600;
+          margin-bottom: 20px;
         }
 
-
-        /* ================= MAIN ================= */
-
-        .admin-main {
-          width: 100%;
-          max-width: 1280px;
-
-          margin: 0 auto;
-
-          padding:
-            35px 32px 60px;
+        .sp-banner.success {
+          background-color: #e6efe9;
+          border: 1px solid #b8d4c5;
+          color: #183f39;
         }
 
-
-        /* WELCOME */
-
-        .admin-welcome {
-          display: flex;
-
-          align-items: flex-end;
-
-          justify-content: space-between;
-
-          gap: 20px;
-
-          margin-bottom: 30px;
-        }
-
-
-        .admin-label {
-          margin: 0;
-
-          color: #2563eb;
-
-          font-size: 12px;
-
-          font-weight: 800;
-
-          text-transform: uppercase;
-
-          letter-spacing: 1.5px;
-        }
-
-
-        .admin-welcome h2 {
-          margin: 5px 0 0;
-
-          color: #0f172a;
-
-          font-size: 38px;
-
-          line-height: 1.15;
-
-          font-weight: 900;
-
-          word-break: normal;
-          overflow-wrap: normal;
-        }
-
-
-        .admin-description {
-          max-width: 650px;
-
-          margin: 8px 0 0;
-
-          color: #64748b;
-
-          font-size: 15px;
-
-          line-height: 1.6;
-        }
-
-
-        .total-applications {
-          flex-shrink: 0;
-
-          color: #64748b;
-
-          font-size: 13px;
-
-          white-space: nowrap;
-        }
-
-
-        .total-applications strong {
-          color: #0f172a;
-
-          font-size: 16px;
-        }
-
-
-        /* ================= STATS ================= */
-
-        .stats-grid {
-          width: 100%;
-
-          display: grid;
-
-          grid-template-columns:
-            repeat(
-              5,
-              minmax(0, 1fr)
-            );
-
-          gap: 15px;
-
-          margin-bottom: 25px;
-        }
-
-
-        .stat-card {
-          min-width: 0;
-
-          background: #ffffff;
-
-          border: 1px solid #e2e8f0;
-
-          border-radius: 18px;
-
-          padding: 18px;
-
-          box-shadow:
-            0 2px 8px
-            rgba(15,23,42,0.03);
-
-          transition: 0.2s ease;
-        }
-
-
-        .stat-card:hover {
-          transform: translateY(-2px);
-
-          box-shadow:
-            0 8px 25px
-            rgba(15,23,42,0.08);
-        }
-
-
-        .stat-card.highlight {
-          border-color: #fde68a;
-        }
-
-
-        .stat-top {
-          display: flex;
-
-          align-items: center;
-
-          justify-content: space-between;
-        }
-
-
-        .stat-icon {
-          width: 42px;
-          height: 42px;
-
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          border-radius: 12px;
-
-          background: #f1f5f9;
-
-          font-size: 20px;
-        }
-
-
-        .pulse-dot {
-          width: 9px;
-          height: 9px;
-
-          border-radius: 50%;
-
-          background: #facc15;
-
-          animation:
-            pulse 1.5s infinite;
-        }
-
-
-        .stat-title {
-          margin: 13px 0 0;
-
-          color: #64748b;
-
-          font-size: 12px;
-        }
-
-
-        .stat-value {
-          margin: 2px 0 0;
-
-          color: #0f172a;
-
-          font-size: 29px;
-
-          line-height: 1.2;
-
-          font-weight: 900;
-        }
-
-
-        .stat-description {
-          margin: 3px 0 0;
-
-          color: #94a3b8;
-
-          font-size: 11px;
-
-          line-height: 1.4;
-        }
-
-
-        /* ================= FILTER ================= */
-
-        .filter-panel {
-          width: 100%;
-
-          padding: 20px;
-
-          margin-bottom: 22px;
-
-          background: #ffffff;
-
-          border:
-            1px solid #e2e8f0;
-
-          border-radius: 20px;
-
-          box-shadow:
-            0 2px 8px
-            rgba(15,23,42,0.03);
-        }
-
-
-        .filter-row {
-          display: flex;
-
-          gap: 12px;
-
-          width: 100%;
-        }
-
-
-        .search-wrapper {
-          position: relative;
-
-          flex: 1;
-
-          min-width: 0;
-        }
-
-
-        .search-icon {
-          position: absolute;
-
-          left: 14px;
-          top: 50%;
-
-          transform:
-            translateY(-50%);
-
-          color: #94a3b8;
-
-          font-size: 16px;
-        }
-
-
-        .search-input {
-          width: 100%;
-          min-width: 0;
-
-          padding:
-            13px 15px 13px 42px;
-
-          border:
-            1px solid #e2e8f0;
-
-          border-radius: 11px;
-
-          background: #f8fafc;
-
-          color: #0f172a;
-
-          font-family: inherit;
-
-          font-size: 14px;
-
-          outline: none;
-
-          transition: 0.2s ease;
-        }
-
-
-        .search-input:focus {
-          background: #ffffff;
-
-          border-color: #3b82f6;
-
-          box-shadow:
-            0 0 0 3px
-            rgba(59,130,246,0.1);
-        }
-
-
-        .filter-select {
-          width: 180px;
-
-          flex-shrink: 0;
-
-          padding:
-            13px 14px;
-
-          border:
-            1px solid #e2e8f0;
-
-          border-radius: 11px;
-
-          background: #f8fafc;
-
-          color: #334155;
-
-          font-family: inherit;
-
-          font-size: 14px;
-
-          outline: none;
-
-          cursor: pointer;
-        }
-
-
-        .filter-select:focus {
-          border-color: #3b82f6;
-        }
-
-
-        .showing-count {
-          margin-top: 13px;
-
-          color: #64748b;
-
-          font-size: 12px;
-        }
-
-
-        .showing-count strong {
-          color: #334155;
-        }
-
-
-        /* ================= APPLICATIONS ================= */
-
-        .application-list {
-          width: 100%;
-
-          display: flex;
-
-          flex-direction: column;
-
-          gap: 17px;
-        }
-
-
-        .provider-card {
-          width: 100%;
-
-          background: #ffffff;
-
-          border:
-            1px solid #e2e8f0;
-
-          border-radius: 22px;
-
-          overflow: hidden;
-
-          box-shadow:
-            0 2px 10px
-            rgba(15,23,42,0.04);
-
-          transition: 0.2s ease;
-        }
-
-
-        .provider-card:hover {
-          box-shadow:
-            0 10px 30px
-            rgba(15,23,42,0.08);
-        }
-
-
-        .status-line {
-          width: 100%;
-          height: 5px;
-        }
-
-
-        .status-line.approved {
-          background: #22c55e;
-        }
-
-
-        .status-line.rejected {
-          background: #ef4444;
-        }
-
-
-        .status-line.pending {
-          background: #facc15;
-        }
-
-
-        .provider-content {
-          width: 100%;
-
-          padding: 24px;
-        }
-
-
-        .provider-layout {
-          display: flex;
-
-          align-items: flex-start;
-
-          gap: 25px;
-        }
-
-
-        .provider-profile {
-          flex: 1;
-          min-width: 0;
-        }
-
-
-        .profile-header {
-          display: flex;
-
-          align-items: flex-start;
-
-          gap: 13px;
-        }
-
-
-        .provider-avatar {
-          width: 54px;
-          height: 54px;
-
-          flex-shrink: 0;
-
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          border-radius: 16px;
-
-          font-size: 23px;
-        }
-
-
-        .provider-avatar.mentor {
-          background: #dbeafe;
-        }
-
-
-        .provider-avatar.psychologist {
-          background: #ede9fe;
-        }
-
-
-        .profile-info {
-          min-width: 0;
-          flex: 1;
-        }
-
-
-        .provider-name-row {
-          display: flex;
-
-          align-items: center;
-
-          flex-wrap: wrap;
-
-          gap: 7px;
-        }
-
-
-        .provider-name {
-          margin: 0;
-
-          color: #0f172a;
-
-          font-size: 19px;
-
-          font-weight: 900;
-
-          line-height: 1.3;
-
-          word-break: break-word;
-        }
-
-
-        .provider-email {
-          margin: 4px 0 0;
-
-          color: #64748b;
-
-          font-size: 13px;
-
-          line-height: 1.5;
-
-          word-break: break-all;
-        }
-
-
-        /* BADGES */
-
-        .badge {
-          display: inline-flex;
-
-          align-items: center;
-
-          padding:
-            4px 9px;
-
-          border-radius: 999px;
-
-          font-size: 10px;
-
-          font-weight: 800;
-
-          white-space: nowrap;
-        }
-
-
-        .role-mentor {
-          background: #dbeafe;
-          color: #1d4ed8;
-        }
-
-
-        .role-psychologist {
-          background: #ede9fe;
-          color: #6d28d9;
-        }
-
-
-        .status-approved {
-          background: #dcfce7;
-          color: #15803d;
-        }
-
-
-        .status-rejected {
-          background: #fee2e2;
+        .sp-banner.error {
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
           color: #b91c1c;
         }
 
-
-        .status-pending {
-          background: #fef3c7;
-          color: #a16207;
-        }
-
-
-        /* DETAILS */
-
-        .info-grid {
-          width: 100%;
-
+        /* STATS GRID */
+        .sp-stats-grid {
           display: grid;
-
-          grid-template-columns:
-            repeat(
-              3,
-              minmax(0, 1fr)
-            );
-
-          gap: 10px;
-
-          margin-top: 20px;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 14px;
+          margin-bottom: 24px;
         }
 
-
-        .info-item {
-          min-width: 0;
-
-          padding: 11px;
-
-          border:
-            1px solid #f1f5f9;
-
-          border-radius: 12px;
-
-          background: #f8fafc;
-        }
-
-
-        .info-label {
-          display: flex;
-
-          align-items: center;
-
-          gap: 5px;
-
-          color: #94a3b8;
-
-          font-size: 9px;
-
-          font-weight: 800;
-
-          text-transform: uppercase;
-
-          letter-spacing: 0.4px;
-        }
-
-
-        .info-value {
-          margin: 4px 0 0;
-
-          color: #475569;
-
-          font-size: 12px;
-
-          font-weight: 700;
-
-          line-height: 1.4;
-
-          overflow: hidden;
-
-          text-overflow: ellipsis;
-
-          white-space: nowrap;
-        }
-
-
-        /* BIO */
-
-        .provider-bio {
-          margin-top: 15px;
-
-          padding: 14px;
-
-          border:
-            1px solid #f1f5f9;
-
+        .sp-stat-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
           border-radius: 14px;
-
-          background: #f8fafc;
+          padding: 18px 20px;
         }
 
-
-        .bio-label {
-          margin: 0 0 5px;
-
-          color: #94a3b8;
-
-          font-size: 9px;
-
-          font-weight: 800;
-
-          text-transform: uppercase;
-
-          letter-spacing: 1px;
+        .sp-stat-card.highlight {
+          border-color: #d97706;
+          background-color: #fffdf7;
         }
 
-
-        .bio-text {
-          margin: 0;
-
-          color: #64748b;
-
-          font-size: 12px;
-
-          line-height: 1.6;
-
-          word-break: normal;
-          overflow-wrap: anywhere;
+        .sp-stat-card strong {
+          display: block;
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.85rem;
+          color: #1c2523;
+          margin: 6px 0 3px;
         }
 
-
-        /* ACTIONS */
-
-        .provider-actions {
-          width: 180px;
-
-          flex-shrink: 0;
+        .sp-stat-card small {
+          font-size: 0.8rem;
+          color: #5c6e69;
         }
 
-
-        .review-label {
-          margin: 0 0 10px;
-
-          color: #94a3b8;
-
-          font-size: 10px;
-
-          font-weight: 800;
-
-          text-transform: uppercase;
-
-          letter-spacing: 0.8px;
-        }
-
-
-        .action-buttons {
+        /* FILTER BAR */
+        .sp-filter-bar {
           display: flex;
-
-          flex-direction: column;
-
-          gap: 8px;
+          gap: 12px;
+          margin-bottom: 12px;
         }
 
-
-        .approve-button,
-        .reject-button,
-        .delete-button {
-          width: 100%;
-
-          padding:
-            11px 15px;
-
+        .sp-search-input {
+          flex: 1;
+          min-width: 0;
+          padding: 12px 15px;
           border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          font-size: 0.94rem;
+          color: #1c2523;
+          outline: none;
+        }
 
-          font-family: inherit;
+        .sp-search-input:focus,
+        .sp-select:focus {
+          border-color: #183f39;
+        }
 
-          font-size: 12px;
-
-          font-weight: 800;
-
+        .sp-select {
+          width: 185px;
+          padding: 12px 14px;
+          border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          font-size: 0.92rem;
+          color: #1c2523;
+          outline: none;
           cursor: pointer;
-
-          transition: 0.2s ease;
         }
 
-
-        .approve-button {
-          border: none;
-
-          background: #16a34a;
-
-          color: white;
+        .sp-results-meta {
+          font-size: 0.85rem;
+          color: #5c6e69;
+          margin-bottom: 18px;
         }
 
-
-        .approve-button:hover {
-          background: #15803d;
+        /* PROVIDER ROWS */
+        .sp-app-list {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
         }
 
-
-        .reject-button {
-          border:
-            1px solid #fecaca;
-
-          background: white;
-
-          color: #dc2626;
+        .sp-prov-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          overflow: hidden;
         }
 
-
-        .reject-button:hover {
-          background: #fef2f2;
-        }
-
-
-        /* DELETE */
-
-        .delete-button {
-          border:
-            1px solid #fecaca;
-
-          background: #fff1f2;
-
-          color: #dc2626;
-        }
-
-
-        .delete-button:hover {
-          background: #fee2e2;
-        }
-
-
-        .approve-button:disabled,
-        .reject-button:disabled,
-        .delete-button:disabled {
-          opacity: 0.4;
-
-          cursor: not-allowed;
-        }
-
-
-        /* EMPTY / LOADING */
-
-        .state-card {
+        .sp-status-strip {
+          height: 4px;
           width: 100%;
-
-          padding: 55px 25px;
-
-          text-align: center;
-
-          background: #ffffff;
-
-          border:
-            1px solid #e2e8f0;
-
-          border-radius: 22px;
+          background-color: #d97706;
         }
 
+        .sp-status-strip.approved {
+          background-color: #183f39;
+        }
 
-        .state-icon {
-          width: 60px;
-          height: 60px;
+        .sp-status-strip.rejected {
+          background-color: #b91c1c;
+        }
 
-          margin: 0 auto;
+        .sp-prov-body {
+          padding: 24px 26px;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 24px;
+        }
 
+        .sp-prov-main {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .sp-prov-head {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          margin-bottom: 16px;
+        }
+
+        .sp-avatar {
+          width: 48px;
+          height: 48px;
+          min-width: 48px;
+          border-radius: 12px;
+          background-color: #183f39;
+          color: #ffffff;
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.1rem;
+          font-weight: 600;
           display: flex;
           align-items: center;
           justify-content: center;
-
-          border-radius: 17px;
-
-          background: #f1f5f9;
-
-          font-size: 28px;
         }
 
-
-        .loading-spinner {
-          width: 44px;
-          height: 44px;
-
-          margin: 0 auto;
-
-          border:
-            4px solid #dbeafe;
-
-          border-top-color:
-            #2563eb;
-
-          border-radius: 50%;
-
-          animation:
-            spin 0.8s linear infinite;
+        .sp-name-line {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
         }
 
-
-        .state-card h3 {
-          margin: 15px 0 0;
-
-          color: #334155;
-
-          font-size: 18px;
-
-          font-weight: 800;
+        .sp-name-line h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.25rem;
+          color: #1c2523;
         }
 
-
-        .state-card p {
-          margin: 6px 0 0;
-
-          color: #64748b;
-
-          font-size: 13px;
-
-          line-height: 1.5;
+        .sp-email {
+          font-size: 0.88rem;
+          color: #5c6e69;
+          margin-top: 2px;
+          word-break: break-all;
         }
 
+        .sp-badge {
+          padding: 3px 10px;
+          border-radius: 999px;
+          font-size: 0.74rem;
+          font-weight: 700;
+          text-transform: capitalize;
+        }
 
-        .admin-footer {
-          padding: 30px 0;
+        .sp-badge.role {
+          background-color: #e6efe9;
+          color: #183f39;
+        }
 
+        .sp-badge.status-approved {
+          background-color: #e6efe9;
+          color: #183f39;
+        }
+
+        .sp-badge.status-rejected {
+          background-color: #fee2e2;
+          color: #991b1b;
+        }
+
+        .sp-badge.status-pending {
+          background-color: #fef3c7;
+          color: #92400e;
+        }
+
+        .sp-meta-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+          gap: 10px;
+          margin-bottom: 14px;
+        }
+
+        .sp-meta-cell {
+          padding: 10px 13px;
+          border-radius: 10px;
+          background-color: #faf9f6;
+          border: 1px solid #eae7df;
+        }
+
+        .sp-meta-cell span {
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #5c6e69;
+          text-transform: uppercase;
+          margin-bottom: 3px;
+        }
+
+        .sp-meta-cell strong {
+          font-size: 0.9rem;
+          color: #1c2523;
+        }
+
+        .sp-bio-box {
+          padding: 12px 14px;
+          border-radius: 10px;
+          background-color: #faf9f6;
+          border: 1px solid #eae7df;
+        }
+
+        .sp-bio-box span {
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #5c6e69;
+          text-transform: uppercase;
+          margin-bottom: 4px;
+        }
+
+        .sp-bio-box p {
+          font-size: 0.9rem;
+          line-height: 1.6;
+          color: #364542;
+        }
+
+        /* ACTIONS */
+        .sp-prov-actions {
+          width: 175px;
+          flex-shrink: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .sp-btn-approve,
+        .sp-btn-reject,
+        .sp-btn-delete {
+          width: 100%;
+          padding: 10px 14px;
+          border-radius: 9px;
+          font-size: 0.86rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .sp-btn-approve {
+          border: none;
+          background-color: #183f39;
+          color: #ffffff;
+        }
+
+        .sp-btn-approve:hover:not(:disabled) {
+          background-color: #24574f;
+        }
+
+        .sp-btn-reject {
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          color: #1c2523;
+        }
+
+        .sp-btn-reject:hover:not(:disabled) {
+          border-color: #1c2523;
+          background-color: #f3f1ec;
+        }
+
+        .sp-btn-delete {
+          border: 1px solid #fecaca;
+          background-color: #fef2f2;
+          color: #b91c1c;
+        }
+
+        .sp-btn-delete:hover:not(:disabled) {
+          background-color: #fee2e2;
+        }
+
+        .sp-btn-approve:disabled,
+        .sp-btn-reject:disabled,
+        .sp-btn-delete:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+
+        /* STATE CARD */
+        .sp-state-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          padding: 48px 24px;
           text-align: center;
-
-          color: #94a3b8;
-
-          font-size: 12px;
         }
 
+        .sp-state-card h3 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.35rem;
+          margin-bottom: 6px;
+        }
 
-        /* ================= ANIMATIONS ================= */
+        .sp-state-card p {
+          color: #5c6e69;
+          font-size: 0.92rem;
+        }
 
-        @keyframes spin {
+        .sp-spinner {
+          width: 34px;
+          height: 34px;
+          margin: 0 auto 14px;
+          border: 3px solid #e6efe9;
+          border-top-color: #183f39;
+          border-radius: 50%;
+          animation: spSpin 0.8s linear infinite;
+        }
+
+        @keyframes spSpin {
           to {
             transform: rotate(360deg);
           }
         }
 
-
-        @keyframes pulse {
-          0%,
-          100% {
-            opacity: 1;
-            transform: scale(1);
+        @media (max-width: 980px) {
+          .sp-stats-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
           }
 
-          50% {
-            opacity: 0.4;
-            transform: scale(0.8);
-          }
-        }
-
-
-        /* ================= TABLET ================= */
-
-        @media (max-width: 1100px) {
-
-          .stats-grid {
-            grid-template-columns:
-              repeat(
-                3,
-                minmax(0, 1fr)
-              );
-          }
-
-
-          .provider-layout {
+          .sp-prov-body {
             flex-direction: column;
           }
 
-
-          .provider-actions {
+          .sp-prov-actions {
             width: 100%;
-          }
-
-
-          .action-buttons {
             flex-direction: row;
           }
-
-
-          .approve-button,
-          .reject-button,
-          .delete-button {
-            flex: 1;
-          }
-
         }
 
-
-        /* ================= MOBILE ================= */
-
-        @media (max-width: 768px) {
-
-          .admin-header-inner {
-            padding:
-              13px 15px;
-
-            align-items: center;
+        @media (max-width: 680px) {
+          .sp-stats-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
 
-
-          .admin-logo {
-            width: 43px;
-            height: 43px;
-
-            border-radius: 13px;
-
-            font-size: 21px;
-          }
-
-
-          .admin-brand-text h1 {
-            font-size: 18px;
-          }
-
-
-          .admin-brand-text p {
-            font-size: 11px;
-          }
-
-
-          .refresh-button {
-            padding:
-              10px 13px;
-
-            font-size: 12px;
-          }
-
-
-          .admin-main {
-            padding:
-              25px 15px 45px;
-          }
-
-
-          .admin-welcome {
-            flex-direction: column;
-
-            align-items: flex-start;
-
-            gap: 10px;
-
-            margin-bottom: 22px;
-          }
-
-
-          .admin-welcome h2 {
-            font-size: 29px;
-          }
-
-
-          .admin-description {
-            font-size: 13px;
-          }
-
-
-          .total-applications {
-            white-space: normal;
-          }
-
-
-          .stats-grid {
-            grid-template-columns:
-              repeat(
-                2,
-                minmax(0, 1fr)
-              );
-
-            gap: 10px;
-          }
-
-
-          .stat-card {
-            padding: 15px;
-          }
-
-
-          .filter-row {
+          .sp-filter-bar {
             flex-direction: column;
           }
 
-
-          .filter-select {
+          .sp-select {
             width: 100%;
           }
 
-
-          .provider-content {
-            padding: 18px 15px;
-          }
-
-
-          .provider-layout {
-            gap: 18px;
-          }
-
-
-          .info-grid {
-            grid-template-columns:
-              repeat(
-                2,
-                minmax(0, 1fr)
-              );
-          }
-
-
-          .provider-actions {
-            width: 100%;
-          }
-
-        }
-
-
-        /* ================= SMALL PHONE ================= */
-
-        @media (max-width: 480px) {
-
-          .admin-header-inner {
-            padding:
-              11px 10px;
-
-            gap: 8px;
-          }
-
-
-          .admin-logo {
-            width: 39px;
-            height: 39px;
-
-            font-size: 19px;
-          }
-
-
-          .admin-brand-text h1 {
-            font-size: 16px;
-          }
-
-
-          .admin-brand-text p {
-            display: none;
-          }
-
-
-          .refresh-button {
-            padding:
-              9px 11px;
-
-            border-radius: 10px;
-
-            font-size: 11px;
-          }
-
-
-          .refresh-icon {
-            font-size: 17px;
-          }
-
-
-          .admin-main {
-            padding:
-              20px 10px 40px;
-          }
-
-
-          .admin-label {
-            font-size: 10px;
-          }
-
-
-          .admin-welcome h2 {
-            font-size: 25px;
-
-            line-height: 1.2;
-          }
-
-
-          .admin-description {
-            font-size: 12px;
-          }
-
-
-          .stats-grid {
-            grid-template-columns: 1fr;
-          }
-
-
-          .stat-card {
-            padding: 14px;
-
-            border-radius: 15px;
-          }
-
-
-          .stat-icon {
-            width: 38px;
-            height: 38px;
-
-            font-size: 18px;
-          }
-
-
-          .stat-value {
-            font-size: 25px;
-          }
-
-
-          .filter-panel {
-            padding: 14px;
-
-            border-radius: 16px;
-          }
-
-
-          .search-input,
-          .filter-select {
-            font-size: 13px;
-
-            padding-top: 12px;
-            padding-bottom: 12px;
-          }
-
-
-          .provider-card {
-            border-radius: 18px;
-          }
-
-
-          .provider-content {
-            padding:
-              17px 12px;
-          }
-
-
-          .profile-header {
-            gap: 10px;
-          }
-
-
-          .provider-avatar {
-            width: 45px;
-            height: 45px;
-
-            border-radius: 13px;
-
-            font-size: 19px;
-          }
-
-
-          .provider-name {
-            font-size: 16px;
-          }
-
-
-          .provider-email {
-            font-size: 11px;
-          }
-
-
-          .badge {
-            padding:
-              3px 7px;
-
-            font-size: 9px;
-          }
-
-
-          .info-grid {
-            grid-template-columns: 1fr;
-
-            gap: 8px;
-
-            margin-top: 15px;
-          }
-
-
-          .info-item {
-            padding: 10px;
-          }
-
-
-          .provider-bio {
-            padding: 12px;
-          }
-
-
-          .action-buttons {
+          .sp-prov-actions {
             flex-direction: column;
           }
-
-
-          .approve-button,
-          .reject-button,
-          .delete-button {
-            width: 100%;
-
-            flex: none;
-
-            padding:
-              11px 12px;
-          }
-
-
-          .state-card {
-            padding:
-              40px 15px;
-          }
-
         }
-
-
-        /* ================= VERY SMALL PHONE ================= */
-
-        @media (max-width: 360px) {
-
-          .admin-main {
-            padding-left: 7px;
-            padding-right: 7px;
-          }
-
-
-          .admin-brand-text h1 {
-            font-size: 15px;
-          }
-
-
-          .refresh-button {
-            padding:
-              8px 9px;
-
-            font-size: 10px;
-          }
-
-
-          .admin-welcome h2 {
-            font-size: 23px;
-          }
-
-
-          .provider-name {
-            font-size: 15px;
-          }
-
-        }
-
       `}</style>
-
     </div>
   );
 }
 
+function ProviderRow({ provider, updating, updateStatus, deleteProvider }) {
+  const isApproved = provider.status === "approved";
+  const isRejected = provider.status === "rejected";
+  const isUpdating = updating === provider.id;
 
-/* =====================================================
-   STAT CARD
-===================================================== */
+  const initials = (provider.name || "P")
+    .replace(/^Dr\.?\s+/i, "")
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
-function StatCard({
-  icon,
-  title,
-  value,
-  description,
-  highlight,
-}) {
-  return (
-    <div
-      className={`stat-card ${
-        highlight ? "highlight" : ""
-      }`}
-    >
+  const statusLabel = isApproved
+    ? "Approved"
+    : isRejected
+    ? "Rejected"
+    : "Pending";
 
-      <div className="stat-top">
-
-        <div className="stat-icon">
-          {icon}
-        </div>
-
-        {highlight && (
-          <span className="pulse-dot"></span>
-        )}
-
-      </div>
-
-
-      <p className="stat-title">
-        {title}
-      </p>
-
-      <h3 className="stat-value">
-        {value}
-      </h3>
-
-      <p className="stat-description">
-        {description}
-      </p>
-
-    </div>
-  );
-}
-
-
-/* =====================================================
-   PROVIDER CARD
-===================================================== */
-
-function ProviderCard({
-  provider,
-  updating,
-  updateStatus,
-  deleteProvider,
-}) {
-  const isMentor =
-    provider.role === "mentor";
-
-  const isApproved =
-    provider.status === "approved";
-
-  const isRejected =
-    provider.status === "rejected";
-
-  const isUpdating =
-    updating === provider.id;
+  const statusClass = isApproved
+    ? "status-approved"
+    : isRejected
+    ? "status-rejected"
+    : "status-pending";
 
   return (
-    <div className="provider-card">
-
-      {/* STATUS LINE */}
-
+    <article className="sp-prov-card">
       <div
-        className={`status-line ${
-          isApproved
-            ? "approved"
-            : isRejected
-            ? "rejected"
-            : "pending"
+        className={`sp-status-strip ${
+          isApproved ? "approved" : isRejected ? "rejected" : "pending"
         }`}
-      ></div>
+      />
 
-
-      <div className="provider-content">
-
-        <div className="provider-layout">
-
-          {/* ================= PROFILE ================= */}
-
-          <div className="provider-profile">
-
-            <div className="profile-header">
-
-              <div
-                className={`provider-avatar ${
-                  isMentor
-                    ? "mentor"
-                    : "psychologist"
-                }`}
-              >
-                {isMentor
-                  ? "🎓"
-                  : "🧠"}
+      <div className="sp-prov-body">
+        <div className="sp-prov-main">
+          <div className="sp-prov-head">
+            <div className="sp-avatar">{initials}</div>
+            <div>
+              <div className="sp-name-line">
+                <h2>{provider.name || "Unnamed Provider"}</h2>
+                <span className="sp-badge role">
+                  {provider.role === "mentor" ? "Mentor" : "Psychologist"}
+                </span>
+                <span className={`sp-badge ${statusClass}`}>
+                  {statusLabel}
+                </span>
               </div>
+              <p className="sp-email">
+                {provider.email || "No email provided"}
+              </p>
+            </div>
+          </div>
 
-
-              <div className="profile-info">
-
-                <div className="provider-name-row">
-
-                  <h3 className="provider-name">
-                    {provider.name ||
-                      "Unnamed Provider"}
-                  </h3>
-
-                  <RoleBadge
-                    role={provider.role}
-                  />
-
-                  <StatusBadge
-                    status={provider.status}
-                  />
-
-                </div>
-
-
-                <p className="provider-email">
-                  {provider.email ||
-                    "No email provided"}
-                </p>
-
-              </div>
-
+          <div className="sp-meta-grid">
+            <div className="sp-meta-cell">
+              <span>Phone</span>
+              <strong>{provider.phone || "Not provided"}</strong>
             </div>
 
-
-            {/* DETAILS */}
-
-            <div className="info-grid">
-
-              <InfoItem
-                icon="📱"
-                label="Phone"
-                value={
-                  provider.phone ||
-                  "Not provided"
-                }
-              />
-
-
-              <InfoItem
-                icon="🎯"
-                label="Specialization"
-                value={
-                  provider.specialization ||
-                  "Not provided"
-                }
-              />
-
-
-              <InfoItem
-                icon="💼"
-                label="Experience"
-                value={
-                  provider.experience ||
-                  "Not provided"
-                }
-              />
-
-
-              {provider.qualification && (
-                <InfoItem
-                  icon="📜"
-                  label="Qualification"
-                  value={
-                    provider.qualification
-                  }
-                />
-              )}
-
+            <div className="sp-meta-cell">
+              <span>Specialization</span>
+              <strong>{provider.specialization || "Not provided"}</strong>
             </div>
 
+            <div className="sp-meta-cell">
+              <span>Experience</span>
+              <strong>{provider.experience || "Not provided"}</strong>
+            </div>
 
-            {/* BIO */}
-
-            {provider.bio && (
-              <div className="provider-bio">
-
-                <p className="bio-label">
-                  About Provider
-                </p>
-
-                <p className="bio-text">
-                  {provider.bio}
-                </p>
-
+            {provider.qualification && (
+              <div className="sp-meta-cell">
+                <span>Qualification</span>
+                <strong>{provider.qualification}</strong>
               </div>
             )}
-
           </div>
 
-
-          {/* ================= ACTIONS ================= */}
-
-          <div className="provider-actions">
-
-            <p className="review-label">
-              Review Application
-            </p>
-
-
-            <div className="action-buttons">
-
-              {/* APPROVE */}
-
-              <button
-                onClick={() =>
-                  updateStatus(
-                    provider.id,
-                    "approved"
-                  )
-                }
-                disabled={
-                  isUpdating ||
-                  isApproved
-                }
-                className="approve-button"
-              >
-
-                {isUpdating
-                  ? "Updating..."
-                  : isApproved
-                  ? "✓ Approved"
-                  : "✓ Approve"}
-
-              </button>
-
-
-              {/* REJECT */}
-
-              <button
-                onClick={() =>
-                  updateStatus(
-                    provider.id,
-                    "rejected"
-                  )
-                }
-                disabled={
-                  isUpdating ||
-                  isRejected
-                }
-                className="reject-button"
-              >
-
-                {isRejected
-                  ? "✕ Rejected"
-                  : "✕ Reject"}
-
-              </button>
-
-
-              {/* DELETE */}
-
-              <button
-                onClick={() =>
-                  deleteProvider(
-                    provider.id,
-                    provider.name ||
-                      "this provider"
-                  )
-                }
-                disabled={isUpdating}
-                className="delete-button"
-              >
-
-                {isUpdating
-                  ? "Deleting..."
-                  : "🗑️ Delete"}
-
-              </button>
-
+          {provider.bio && (
+            <div className="sp-bio-box">
+              <span>About Provider</span>
+              <p>{provider.bio}</p>
             </div>
-
-          </div>
-
+          )}
         </div>
 
+        <div className="sp-prov-actions">
+          <button
+            type="button"
+            onClick={() => updateStatus(provider.id, "approved")}
+            disabled={isUpdating || isApproved}
+            className="sp-btn-approve"
+          >
+            {isUpdating
+              ? "Updating..."
+              : isApproved
+              ? "✓ Approved"
+              : "✓ Approve"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => updateStatus(provider.id, "rejected")}
+            disabled={isUpdating || isRejected}
+            className="sp-btn-reject"
+          >
+            {isRejected ? "✕ Rejected" : "✕ Reject"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              deleteProvider(provider.id, provider.name || "this provider")
+            }
+            disabled={isUpdating}
+            className="sp-btn-delete"
+          >
+            {isUpdating ? "Deleting..." : "Delete"}
+          </button>
+        </div>
       </div>
-
-    </div>
-  );
-}
-
-
-/* =====================================================
-   ROLE BADGE
-===================================================== */
-
-function RoleBadge({ role }) {
-  return (
-    <span
-      className={`badge ${
-        role === "mentor"
-          ? "role-mentor"
-          : "role-psychologist"
-      }`}
-    >
-      {role === "mentor"
-        ? "Mentor"
-        : "Psychologist"}
-    </span>
-  );
-}
-
-
-/* =====================================================
-   STATUS BADGE
-===================================================== */
-
-function StatusBadge({ status }) {
-  const config = {
-    approved: {
-      text: "Approved",
-      className: "status-approved",
-      icon: "✓",
-    },
-
-    rejected: {
-      text: "Rejected",
-      className: "status-rejected",
-      icon: "✕",
-    },
-
-    pending: {
-      text: "Pending",
-      className: "status-pending",
-      icon: "●",
-    },
-  };
-
-  const current =
-    config[status] ||
-    config.pending;
-
-  return (
-    <span
-      className={`badge ${current.className}`}
-    >
-      {current.icon}{" "}
-      {current.text}
-    </span>
-  );
-}
-
-
-/* =====================================================
-   INFO ITEM
-===================================================== */
-
-function InfoItem({
-  icon,
-  label,
-  value,
-}) {
-  return (
-    <div className="info-item">
-
-      <div className="info-label">
-
-        <span>
-          {icon}
-        </span>
-
-        <span>
-          {label}
-        </span>
-
-      </div>
-
-
-      <p className="info-value">
-        {value}
-      </p>
-
-    </div>
-  );
-}
-
-
-/* =====================================================
-   LOADING STATE
-===================================================== */
-
-function LoadingState() {
-  return (
-    <div className="state-card">
-
-      <div className="loading-spinner"></div>
-
-      <h3>
-        Loading applications
-      </h3>
-
-      <p>
-        Please wait while we fetch provider
-        applications.
-      </p>
-
-    </div>
-  );
-}
-
-
-/* =====================================================
-   EMPTY STATE
-===================================================== */
-
-function EmptyState() {
-  return (
-    <div className="state-card">
-
-      <div className="state-icon">
-        🔍
-      </div>
-
-      <h3>
-        No applications found
-      </h3>
-
-      <p>
-        Try changing your search or filters.
-      </p>
-
-    </div>
+    </article>
   );
 }

@@ -1,38 +1,48 @@
 const Button = ({ text, onClick, type = "primary" }) => {
   const styles = {
     primary: {
-      background: "linear-gradient(135deg, #2563eb, #7c3aed)",
-      color: "#fff",
+      backgroundColor: "#183f39",
+      color: "#ffffff",
+      border: "1.5px solid #183f39",
+      boxShadow: "0 4px 12px rgba(24, 63, 57, 0.14)",
     },
 
     secondary: {
-      background: "#fff",
-      color: "#2563eb",
-      border: "2px solid #2563eb",
+      backgroundColor: "#ffffff",
+      color: "#183f39",
+      border: "1.5px solid #183f39",
+      boxShadow: "none",
     },
   };
+
+  const activeStyle = styles[type] || styles.primary;
 
   return (
     <button
       onClick={onClick}
       style={{
-        padding: "14px 28px",
-        borderRadius: "14px",
-        border: "none",
+        padding: "13px 26px",
+        borderRadius: "10px",
         cursor: "pointer",
-        fontWeight: "700",
-        fontSize: "16px",
-        transition: "all 0.3s ease",
-        boxShadow: "0 8px 20px rgba(37,99,235,0.25)",
+        fontWeight: "600",
+        fontSize: "15px",
+        letterSpacing: "0.01em",
+        transition: "all 0.2s ease",
         width: "100%",
         maxWidth: "220px",
-        ...styles[type],
+        ...activeStyle,
       }}
       onMouseEnter={(e) => {
-        e.target.style.transform = "translateY(-3px)";
+        e.currentTarget.style.transform = "translateY(-1px)";
+        if (type === "primary") {
+          e.currentTarget.style.backgroundColor = "#24574f";
+        } else {
+          e.currentTarget.style.backgroundColor = "#f3f6f4";
+        }
       }}
       onMouseLeave={(e) => {
-        e.target.style.transform = "translateY(0)";
+        e.currentTarget.style.transform = "translateY(0)";
+        e.currentTarget.style.backgroundColor = activeStyle.backgroundColor;
       }}
     >
       {text}

@@ -1,15 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-import {
-  signInWithEmailAndPassword,
-} from "firebase/auth";
-
-import {
-  doc,
-  getDoc,
-} from "firebase/firestore";
-
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
 const Login = () => {
@@ -17,76 +9,50 @@ const Login = () => {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  const [showPassword, setShowPassword] =
-    useState(false);
-
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   // =========================
-  // LOGIN
+  // LOGIN HANDLER (PRESERVED)
   // =========================
-
   const handleLogin = async (e) => {
     e.preventDefault();
 
     setError("");
     setMessage("");
 
-    const cleanEmail =
-      email.trim().toLowerCase();
+    const cleanEmail = email.trim().toLowerCase();
 
     if (!cleanEmail) {
-      setError(
-        "Please enter your email address."
-      );
+      setError("Please enter your email address.");
       return;
     }
 
     if (!password) {
-      setError(
-        "Please enter your password."
-      );
+      setError("Please enter your password.");
       return;
     }
 
     try {
       setLoading(true);
 
-      // =========================
-      // FIREBASE LOGIN
-      // =========================
-
-      const userCredential =
-        await signInWithEmailAndPassword(
-          auth,
-          cleanEmail,
-          password
-        );
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        cleanEmail,
+        password
+      );
 
       const user = userCredential.user;
 
-      // =========================
-      // GET FIRESTORE PROFILE
-      // =========================
-
-      const userRef = doc(
-        db,
-        "users",
-        user.uid
-      );
-
-      const userSnapshot =
-        await getDoc(userRef);
+      const userRef = doc(db, "users", user.uid);
+      const userSnapshot = await getDoc(userRef);
 
       let userData = {
         uid: user.uid,
         email: user.email,
-        name:
-          user.displayName || "",
+        name: user.displayName || "",
       };
 
       if (userSnapshot.exists()) {
@@ -96,227 +62,93 @@ const Login = () => {
         };
       }
 
-      // =========================
-      // SAVE LOGIN USER
-      // =========================
+      localStorage.setItem("swastprovaUser", JSON.stringify(userData));
 
-      localStorage.setItem(
-        "swastprovaUser",
-        JSON.stringify(userData)
-      );
-
-      setMessage(
-        "Login successful! Redirecting..."
-      );
-
-      // =========================
-      // GO HOME
-      // =========================
+      setMessage("Login successful! Redirecting...");
 
       setTimeout(() => {
         navigate("/");
       }, 500);
-
     } catch (err) {
-      console.error(
-        "LOGIN ERROR:",
-        err
-      );
-
-      // =========================
-      // FIREBASE ERROR HANDLING
-      // =========================
+      console.error("LOGIN ERROR:", err);
 
       switch (err.code) {
         case "auth/invalid-email":
-          setError(
-            "Please enter a valid email address."
-          );
+          setError("Please enter a valid email address.");
           break;
-
         case "auth/invalid-credential":
-          setError(
-            "Invalid email or password."
-          );
+          setError("Invalid email or password.");
           break;
-
         case "auth/user-not-found":
-          setError(
-            "No account found with this email."
-          );
+          setError("No account found with this email.");
           break;
-
         case "auth/wrong-password":
-          setError(
-            "Incorrect password."
-          );
+          setError("Incorrect password.");
           break;
-
         case "auth/too-many-requests":
-          setError(
-            "Too many failed attempts. Please try again later."
-          );
+          setError("Too many failed attempts. Please try again later.");
           break;
-
         case "auth/network-request-failed":
-          setError(
-            "Network error. Please check your internet connection."
-          );
+          setError("Network error. Please check your internet connection.");
           break;
-
         case "auth/user-disabled":
-          setError(
-            "This account has been disabled."
-          );
+          setError("This account has been disabled.");
           break;
-
         default:
-          setError(
-            err.message ||
-              "Login failed. Please try again."
-          );
+          setError(err.message || "Login failed. Please try again.");
       }
     } finally {
       setLoading(false);
     }
   };
 
-  // =========================
-  // REGISTER
-  // =========================
-
-  const handleRegister = () => {
-    navigate("/register");
-  };
-
   return (
-    <div
-      style={styles.page}
-      className="login-page"
-    >
-      {/* BACKGROUND */}
-
-      <div style={styles.circleOne}></div>
-      <div style={styles.circleTwo}></div>
-
-      <div
-        style={styles.container}
-        className="login-container"
-      >
-
+    <div className="sp-auth-page">
+      <div className="sp-auth-shell">
         {/* =========================
-            LEFT BRAND PANEL
+            LEFT EDITORIAL PANEL
         ========================= */}
+        <div className="sp-auth-brand">
+          <span className="sp-auth-eyebrow">SWASTPROVA</span>
 
-        <div
-          style={styles.brandPanel}
-          className="login-brand-panel"
-        >
-          <div style={styles.brandLogo}>
-            🌱
-          </div>
+          <h1>Welcome back to your safe space.</h1>
 
-          <h1 style={styles.brandTitle}>
-            Welcome Back
-          </h1>
-
-          <p style={styles.brandSubtitle}>
-            Continue your journey with
-            <br />
-            Swastprova.
+          <p className="sp-auth-lead">
+            Continue your personal well-being journey, revisit your saved AI
+            conversations, and connect with mentors or psychologists.
           </p>
 
-          <div style={styles.quoteBox}>
-            <div style={styles.quote}>
-              “Your wellbeing matters.”
-            </div>
-
-            <div style={styles.quoteSmall}>
-              Take care of your mind.
-              <br />
-              Take care of yourself.
-            </div>
+          <div className="sp-auth-quote">
+            <strong>“Your wellbeing matters.”</strong>
+            <span>
+              Because no one should have to figure everything out alone.
+            </span>
           </div>
 
-          <div style={styles.miniFeatures}>
-            <span>✓ Secure</span>
-            <span>✓ Private</span>
-            <span>✓ Supportive</span>
+          <div className="sp-auth-pillars">
+            <span>✓ Private &amp; Encrypted</span>
+            <span>✓ Saved AI History</span>
+            <span>✓ Verified Support</span>
           </div>
         </div>
 
         {/* =========================
-            LOGIN CARD
+            RIGHT LOGIN FORM CARD
         ========================= */}
-
-        <div
-          style={styles.card}
-          className="login-card"
-        >
-
-          {/* MOBILE LOGO */}
-
-          <div
-            style={styles.mobileLogo}
-            className="login-mobile-logo"
-          >
-            🌱
+        <div className="sp-auth-card">
+          <div className="sp-auth-header">
+            <span className="sp-mobile-brand">SWASTPROVA</span>
+            <h2>Sign in</h2>
+            <p>Enter your credentials to access your Swastprova account.</p>
           </div>
 
-          {/* HEADING */}
-
-          <div
-            style={styles.heading}
-            className="login-heading"
-          >
-            <h2
-              style={styles.headingTitle}
-              className="login-heading-title"
-            >
-              Login
-            </h2>
-
-            <p
-              style={styles.headingText}
-              className="login-heading-text"
-            >
-              Sign in to access your
-              Swastprova account.
-            </p>
-          </div>
-
-          {/* =========================
-              FORM
-          ========================= */}
-
-          <form
-            onSubmit={handleLogin}
-            style={styles.form}
-            className="login-form"
-          >
-
+          <form onSubmit={handleLogin} className="sp-auth-form">
             {/* EMAIL */}
-
-            <div style={styles.field}>
-              <label
-                style={styles.label}
-                className="login-label"
-              >
-                Email Address
-              </label>
-
-              <div
-                style={styles.inputWrapper}
-                className="login-input-wrapper"
-              >
-                <span
-                  style={styles.inputIcon}
-                  className="login-input-icon"
-                >
-                  ✉️
-                </span>
-
+            <div className="sp-field">
+              <label htmlFor="login-email">Email Address</label>
+              <div className="sp-input-box">
                 <input
+                  id="login-email"
                   type="email"
                   placeholder="you@example.com"
                   value={email}
@@ -325,40 +157,18 @@ const Login = () => {
                     setError("");
                     setMessage("");
                   }}
-                  style={styles.input}
-                  className="login-input"
                   autoComplete="email"
                 />
               </div>
             </div>
 
             {/* PASSWORD */}
-
-            <div style={styles.field}>
-              <label
-                style={styles.label}
-                className="login-label"
-              >
-                Password
-              </label>
-
-              <div
-                style={styles.inputWrapper}
-                className="login-input-wrapper"
-              >
-                <span
-                  style={styles.inputIcon}
-                  className="login-input-icon"
-                >
-                  🔒
-                </span>
-
+            <div className="sp-field">
+              <label htmlFor="login-password">Password</label>
+              <div className="sp-input-box">
                 <input
-                  type={
-                    showPassword
-                      ? "text"
-                      : "password"
-                  }
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => {
@@ -366,613 +176,333 @@ const Login = () => {
                     setError("");
                     setMessage("");
                   }}
-                  style={styles.input}
-                  className="login-input"
                   autoComplete="current-password"
                 />
-
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowPassword(
-                      (prev) => !prev
-                    )
-                  }
-                  style={styles.eyeButton}
-                  className="login-eye-button"
-                  aria-label={
-                    showPassword
-                      ? "Hide password"
-                      : "Show password"
-                  }
+                  className="sp-toggle-pass"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword
-                    ? "🙈"
-                    : "👁️"}
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
 
-            {/* ERROR */}
-
+            {/* ERROR ALERT */}
             {error && (
-              <div
-                style={styles.error}
-                className="login-message"
-              >
-                <span>⚠️</span>
-                <span>{error}</span>
+              <div className="sp-alert sp-alert-error" role="alert">
+                {error}
               </div>
             )}
 
-            {/* SUCCESS */}
-
+            {/* SUCCESS ALERT */}
             {message && (
-              <div
-                style={styles.success}
-                className="login-message"
-              >
-                <span>✓</span>
-                <span>{message}</span>
+              <div className="sp-alert sp-alert-success" role="status">
+                {message}
               </div>
             )}
 
-            {/* LOGIN BUTTON */}
-
+            {/* SUBMIT BUTTON */}
             <button
               type="submit"
               disabled={loading}
-              style={{
-                ...styles.primaryButton,
-                opacity: loading ? 0.7 : 1,
-                cursor: loading
-                  ? "not-allowed"
-                  : "pointer",
-              }}
-              className="login-primary-button"
+              className="sp-submit-btn"
             >
-              {loading
-                ? "Signing in..."
-                : "Login →"}
+              {loading ? "Signing in..." : "Sign in →"}
             </button>
           </form>
 
-          {/* =========================
-              REGISTER
-          ========================= */}
-
-          <div
-            style={styles.registerArea}
-            className="login-register-area"
-          >
-            <span>
-              Don't have an account?
-            </span>
-
+          {/* REGISTER LINK */}
+          <div className="sp-auth-footer">
+            <span>Don&apos;t have an account?</span>
             <button
               type="button"
-              onClick={handleRegister}
-              style={styles.registerButton}
-              className="login-register-button"
+              className="sp-link-btn"
+              onClick={() => navigate("/register")}
             >
               Create Account
             </button>
           </div>
 
-          {/* INFO */}
-
-          <div
-            style={styles.info}
-            className="login-info"
-          >
-            🔐 Your account is securely
-            protected by Firebase.
-          </div>
+          <p className="sp-security-note">
+            Protected by Firebase Authentication. Your personal reflections remain
+            private.
+          </p>
         </div>
       </div>
 
-      {/* =========================
-          RESPONSIVE CSS
-      ========================= */}
-
       <style>{`
-        * {
-          box-sizing: border-box;
+        .sp-auth-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 36px 20px;
+          color: #1c2523;
         }
 
-        html,
-        body {
-          margin: 0;
-          padding: 0;
+        .sp-auth-shell {
           width: 100%;
+          max-width: 1020px;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 20px;
+          overflow: hidden;
+          box-shadow: 0 12px 36px rgba(24, 63, 57, 0.06);
         }
 
-        button,
-        input {
-          font-family: inherit;
+        /* LEFT BRAND PANEL */
+        .sp-auth-brand {
+          background-color: #183f39;
+          color: #ffffff;
+          padding: 48px 42px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
         }
 
-        .login-input-wrapper {
-          transition:
-            border-color 0.2s ease,
-            background 0.2s ease,
-            box-shadow 0.2s ease;
+        .sp-auth-eyebrow {
+          font-size: 0.75rem;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          color: #a8cbc1;
+          margin-bottom: 16px;
         }
 
-        .login-input-wrapper:focus-within {
-          border-color: #2563eb !important;
-          background: #ffffff !important;
-          box-shadow:
-            0 0 0 3px rgba(37, 99, 235, 0.08);
+        .sp-auth-brand h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.85rem, 3vw, 2.4rem);
+          line-height: 1.18;
+          color: #ffffff;
+          margin-bottom: 16px;
         }
 
-        @media (max-width: 900px) {
-          .login-container {
-            max-width: 760px !important;
-          }
-
-          .login-brand-panel {
-            padding: 40px 30px !important;
-          }
-
-          .login-card {
-            padding: 35px 30px !important;
-          }
+        .sp-auth-lead {
+          font-size: 0.96rem;
+          line-height: 1.7;
+          color: #d6e4de;
+          margin-bottom: 28px;
         }
 
-        @media (max-width: 700px) {
-          .login-page {
-            min-height: 100vh !important;
-            min-height: 100dvh !important;
-            padding: 20px 12px !important;
-            align-items: flex-start !important;
-          }
-
-          .login-container {
-            display: block !important;
-            width: 100% !important;
-            max-width: 520px !important;
-            margin: 10px auto !important;
-            border-radius: 22px !important;
-          }
-
-          .login-brand-panel {
-            display: none !important;
-          }
-
-          .login-card {
-            width: 100% !important;
-            min-height: auto !important;
-            padding: 30px 20px 24px !important;
-            border-radius: 22px !important;
-          }
-
-          .login-mobile-logo {
-            display: flex !important;
-          }
-
-          .login-heading {
-            margin-bottom: 22px !important;
-          }
-
-          .login-heading-title {
-            font-size: 27px !important;
-          }
-
-          .login-heading-text {
-            font-size: 13px !important;
-          }
-
-          .login-form {
-            gap: 15px !important;
-          }
-
-          .login-input-wrapper {
-            min-height: 49px !important;
-            border-radius: 12px !important;
-          }
-
-          .login-input {
-            font-size: 14px !important;
-            padding: 12px 8px !important;
-          }
-
-          .login-primary-button {
-            min-height: 49px !important;
-            font-size: 14px !important;
-          }
-
-          .login-register-area {
-            margin-top: 20px !important;
-            padding-top: 17px !important;
-          }
-
-          .login-info {
-            margin-top: 15px !important;
-            font-size: 10.5px !important;
-          }
+        .sp-auth-quote {
+          padding: 20px;
+          border-radius: 14px;
+          background-color: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          margin-bottom: 28px;
         }
 
-        @media (max-width: 430px) {
-          .login-page {
-            padding: 12px 8px !important;
-          }
-
-          .login-container {
-            margin: 4px auto !important;
-            border-radius: 18px !important;
-          }
-
-          .login-card {
-            padding: 24px 16px 20px !important;
-            border-radius: 18px !important;
-          }
-
-          .login-mobile-logo {
-            width: 52px !important;
-            height: 52px !important;
-            font-size: 25px !important;
-            border-radius: 16px !important;
-            margin-bottom: 15px !important;
-          }
-
-          .login-heading-title {
-            font-size: 24px !important;
-          }
-
-          .login-heading-text {
-            font-size: 12.5px !important;
-          }
-
-          .login-label {
-            font-size: 12px !important;
-          }
-
-          .login-input-wrapper {
-            min-height: 47px !important;
-          }
-
-          .login-input-icon {
-            padding-left: 11px !important;
-            font-size: 14px !important;
-          }
-
-          .login-input {
-            font-size: 13px !important;
-            padding: 11px 7px !important;
-          }
-
-          .login-eye-button {
-            padding: 7px 10px !important;
-            font-size: 14px !important;
-          }
-
-          .login-message {
-            font-size: 11.5px !important;
-            padding: 9px 10px !important;
-          }
-
-          .login-register-area {
-            font-size: 12px !important;
-          }
-
-          .login-register-button {
-            font-size: 12px !important;
-          }
-
-          .login-info {
-            padding: 9px 7px !important;
-            font-size: 10px !important;
-          }
+        .sp-auth-quote strong {
+          display: block;
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.15rem;
+          color: #ffffff;
+          margin-bottom: 6px;
         }
 
-        @media (max-width: 350px) {
-          .login-card {
-            padding: 21px 13px 18px !important;
+        .sp-auth-quote span {
+          display: block;
+          font-size: 0.86rem;
+          line-height: 1.5;
+          color: #cfe0d9;
+        }
+
+        .sp-auth-pillars {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          font-size: 0.82rem;
+          font-weight: 600;
+          color: #d6e4de;
+        }
+
+        /* RIGHT FORM CARD */
+        .sp-auth-card {
+          padding: 46px 42px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          background-color: #ffffff;
+        }
+
+        .sp-mobile-brand {
+          display: none;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          color: #183f39;
+          margin-bottom: 6px;
+        }
+
+        .sp-auth-header {
+          margin-bottom: 26px;
+        }
+
+        .sp-auth-header h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.85rem;
+          color: #1c2523;
+          margin-bottom: 6px;
+        }
+
+        .sp-auth-header p {
+          font-size: 0.92rem;
+          color: #5c6e69;
+        }
+
+        .sp-auth-form {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+
+        .sp-field {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+        }
+
+        .sp-field label {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #1c2523;
+        }
+
+        .sp-input-box {
+          display: flex;
+          align-items: center;
+          border: 1px solid #cbd5cf;
+          border-radius: 10px;
+          background-color: #faf9f6;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .sp-input-box:focus-within {
+          border-color: #183f39;
+          background-color: #ffffff;
+          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-input-box input {
+          flex: 1;
+          min-width: 0;
+          border: none;
+          outline: none;
+          background: transparent;
+          padding: 13px 14px;
+          font-size: 0.95rem;
+          color: #1c2523;
+        }
+
+        .sp-toggle-pass {
+          border: none;
+          background: transparent;
+          color: #183f39;
+          font-size: 0.82rem;
+          font-weight: 600;
+          padding: 8px 14px;
+          cursor: pointer;
+        }
+
+        .sp-alert {
+          padding: 11px 14px;
+          border-radius: 10px;
+          font-size: 0.86rem;
+          font-weight: 500;
+          line-height: 1.5;
+        }
+
+        .sp-alert-error {
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+        }
+
+        .sp-alert-success {
+          background-color: #e6efe9;
+          border: 1px solid #b8d4c5;
+          color: #183f39;
+        }
+
+        .sp-submit-btn {
+          width: 100%;
+          padding: 14px 20px;
+          border-radius: 10px;
+          border: none;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.96rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background-color 0.2s ease;
+        }
+
+        .sp-submit-btn:hover:not(:disabled) {
+          background-color: #24574f;
+        }
+
+        .sp-submit-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+
+        .sp-auth-footer {
+          margin-top: 24px;
+          padding-top: 18px;
+          border-top: 1px solid #eeece6;
+          text-align: center;
+          font-size: 0.9rem;
+          color: #5c6e69;
+        }
+
+        .sp-link-btn {
+          border: none;
+          background: transparent;
+          color: #183f39;
+          font-weight: 700;
+          font-size: 0.9rem;
+          margin-left: 6px;
+          cursor: pointer;
+          text-decoration: underline;
+        }
+
+        .sp-security-note {
+          margin-top: 16px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          background-color: #f3f1ec;
+          color: #5c6e69;
+          font-size: 0.78rem;
+          text-align: center;
+          line-height: 1.5;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 820px) {
+          .sp-auth-shell {
+            grid-template-columns: 1fr;
+            max-width: 480px;
           }
 
-          .login-heading-title {
-            font-size: 22px !important;
+          .sp-auth-brand {
+            display: none;
           }
 
-          .login-input {
-            font-size: 12.5px !important;
+          .sp-mobile-brand {
+            display: block;
           }
 
-          .login-primary-button {
-            font-size: 13px !important;
+          .sp-auth-card {
+            padding: 32px 24px;
           }
         }
       `}</style>
     </div>
   );
-};
-
-// =====================================================
-// STYLES
-// =====================================================
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "30px 20px",
-    position: "relative",
-    overflow: "hidden",
-    background:
-      "linear-gradient(135deg,#eff6ff,#faf5ff,#fdf2f8)",
-    fontFamily:
-      "Inter, Poppins, Arial, sans-serif",
-    boxSizing: "border-box",
-  },
-
-  circleOne: {
-    position: "absolute",
-    width: "420px",
-    height: "420px",
-    borderRadius: "50%",
-    background:
-      "rgba(37,99,235,0.10)",
-    top: "-180px",
-    left: "-150px",
-    pointerEvents: "none",
-  },
-
-  circleTwo: {
-    position: "absolute",
-    width: "400px",
-    height: "400px",
-    borderRadius: "50%",
-    background:
-      "rgba(236,72,153,0.10)",
-    bottom: "-170px",
-    right: "-150px",
-    pointerEvents: "none",
-  },
-
-  container: {
-    width: "100%",
-    maxWidth: "1050px",
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    borderRadius: "30px",
-    overflow: "hidden",
-    boxShadow:
-      "0 30px 80px rgba(15,23,42,0.14)",
-    position: "relative",
-    zIndex: 2,
-  },
-
-  brandPanel: {
-    padding: "50px 45px",
-    background:
-      "linear-gradient(145deg,#2563eb,#6366f1 55%,#ec4899)",
-    color: "white",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-  },
-
-  brandLogo: {
-    width: "70px",
-    height: "70px",
-    borderRadius: "22px",
-    background:
-      "rgba(255,255,255,0.18)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "34px",
-    marginBottom: "22px",
-  },
-
-  brandTitle: {
-    fontSize: "40px",
-    margin: "0 0 12px",
-    fontWeight: "900",
-  },
-
-  brandSubtitle: {
-    fontSize: "16px",
-    lineHeight: "1.7",
-    opacity: 0.9,
-    marginBottom: "35px",
-  },
-
-  quoteBox: {
-    padding: "22px",
-    borderRadius: "18px",
-    background:
-      "rgba(255,255,255,0.12)",
-    border:
-      "1px solid rgba(255,255,255,0.18)",
-    marginBottom: "30px",
-  },
-
-  quote: {
-    fontSize: "20px",
-    fontWeight: "800",
-    marginBottom: "7px",
-  },
-
-  quoteSmall: {
-    fontSize: "13px",
-    opacity: 0.8,
-    lineHeight: "1.5",
-  },
-
-  miniFeatures: {
-    display: "flex",
-    gap: "18px",
-    flexWrap: "wrap",
-    fontSize: "12px",
-    fontWeight: "700",
-    opacity: 0.9,
-  },
-
-  card: {
-    padding: "45px",
-    background:
-      "rgba(255,255,255,0.97)",
-    minHeight: "580px",
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-  },
-
-  mobileLogo: {
-    display: "none",
-    width: "58px",
-    height: "58px",
-    borderRadius: "18px",
-    background:
-      "linear-gradient(135deg,#eff6ff,#f5f3ff)",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "28px",
-    marginBottom: "18px",
-  },
-
-  heading: {
-    marginBottom: "30px",
-  },
-
-  headingTitle: {
-    margin: "0 0 9px",
-    fontSize: "32px",
-    fontWeight: "900",
-    color: "#0f172a",
-  },
-
-  headingText: {
-    margin: 0,
-    color: "#64748b",
-    fontSize: "14px",
-    lineHeight: "1.6",
-  },
-
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "18px",
-  },
-
-  field: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "7px",
-  },
-
-  label: {
-    color: "#334155",
-    fontSize: "13px",
-    fontWeight: "700",
-  },
-
-  inputWrapper: {
-    display: "flex",
-    alignItems: "center",
-    border: "1px solid #dbe2ea",
-    borderRadius: "13px",
-    background: "#f8fafc",
-  },
-
-  inputIcon: {
-    paddingLeft: "13px",
-    fontSize: "15px",
-  },
-
-  input: {
-    flex: 1,
-    minWidth: 0,
-    width: "100%",
-    border: "none",
-    outline: "none",
-    background: "transparent",
-    padding: "14px 11px",
-    fontSize: "14px",
-    color: "#0f172a",
-  },
-
-  eyeButton: {
-    border: "none",
-    background: "transparent",
-    cursor: "pointer",
-    padding: "8px 12px",
-    fontSize: "15px",
-    flexShrink: 0,
-  },
-
-  primaryButton: {
-    border: "none",
-    borderRadius: "13px",
-    padding: "15px",
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    color: "white",
-    fontSize: "15px",
-    fontWeight: "800",
-    boxShadow:
-      "0 10px 25px rgba(37,99,235,0.20)",
-    width: "100%",
-  },
-
-  error: {
-    display: "flex",
-    gap: "8px",
-    padding: "11px 12px",
-    borderRadius: "10px",
-    background: "#fef2f2",
-    color: "#b91c1c",
-    fontSize: "13px",
-    fontWeight: "600",
-    alignItems: "flex-start",
-  },
-
-  success: {
-    display: "flex",
-    gap: "8px",
-    padding: "11px 12px",
-    borderRadius: "10px",
-    background: "#f0fdf4",
-    color: "#15803d",
-    fontSize: "13px",
-    fontWeight: "600",
-    alignItems: "flex-start",
-  },
-
-  registerArea: {
-    textAlign: "center",
-    marginTop: "25px",
-    paddingTop: "20px",
-    borderTop:
-      "1px solid #e2e8f0",
-    color: "#64748b",
-    fontSize: "13px",
-  },
-
-  registerButton: {
-    border: "none",
-    background: "transparent",
-    color: "#2563eb",
-    fontWeight: "800",
-    cursor: "pointer",
-    marginLeft: "6px",
-  },
-
-  info: {
-    marginTop: "18px",
-    padding: "10px",
-    borderRadius: "10px",
-    background: "#eff6ff",
-    color: "#64748b",
-    textAlign: "center",
-    fontSize: "11px",
-    lineHeight: "1.5",
-  },
 };
 
 export default Login;

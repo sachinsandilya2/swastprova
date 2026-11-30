@@ -1,4 +1,11 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 
 // Components
 import Navbar from "./components/Navbar";
@@ -47,172 +54,86 @@ import BookSession from "./pages/BookSession";
 // Admin
 import AdminDashboard from "./pages/AdminDashboard";
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
 
       {/* ================= NAVBAR ================= */}
-
       <Navbar />
 
       <Routes>
-
         {/* ================= MAIN PAGES ================= */}
-
-        <Route
-          path="/"
-          element={<Home />}
-        />
-
-        <Route
-          path="/about"
-          element={<About />}
-        />
-
-        <Route
-          path="/health"
-          element={<Health />}
-        />
-
-        <Route
-          path="/mental-health"
-          element={<MentalHealth />}
-        />
-
-        <Route
-          path="/psychologists"
-          element={<Psychologists />}
-        />
-
-        <Route
-          path="/mentors"
-          element={<Mentors />}
-        />
+        <Route path="/" element={<Home />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/health" element={<Health />} />
+        <Route path="/mental-health" element={<MentalHealth />} />
+        <Route path="/psychologists" element={<Psychologists />} />
+        <Route path="/mentors" element={<Mentors />} />
 
         {/* ================= LIVE CHAT ================= */}
-
-        <Route
-          path="/LiveChat"
-          element={<LiveChat />}
-        />
+        <Route path="/LiveChat" element={<LiveChat />} />
+        <Route path="/liveChat" element={<LiveChat />} />
+        <Route path="/livechat" element={<LiveChat />} />
 
         {/* ================= AI MENTAL HEALTH ASSESSMENT ================= */}
-
-        <Route
-          path="/assessment"
-          element={<Assessment />}
-        />
+        <Route path="/assessment" element={<Assessment />} />
 
         {/* ================= PS-94 DYNAMIC DISTRESS MONITORING ================= */}
-
-        <Route
-          path="/distress-prediction"
-          element={<DistressPrediction />}
-        />
-
-        {/* ================= PS-94 VICTIM CASE DASHBOARD ================= */}
-
+        <Route path="/distress-prediction" element={<DistressPrediction />} />
         <Route
           path="/victim-case-dashboard"
           element={<VictimCaseDashboard />}
         />
 
         {/* ================= VOICE ASSESSMENT ================= */}
-
-        <Route
-          path="/voice-assessment"
-          element={<VoiceAssessment />}
-        />
+        <Route path="/voice-assessment" element={<VoiceAssessment />} />
 
         {/* ================= VICTIM / WITNESS PROTECTION ================= */}
-
-        <Route
-          path="/protection-support"
-          element={<ProtectionSupport />}
-        />
+        <Route path="/protection-support" element={<ProtectionSupport />} />
 
         {/* ================= EMERGENCY / CRISIS SUPPORT ================= */}
-
-        <Route
-          path="/emergency-support"
-          element={<EmergencySupport />}
-        />
+        <Route path="/emergency-support" element={<EmergencySupport />} />
 
         {/* ================= PROGRESS / DYNAMIC MONITORING ================= */}
+        <Route path="/progress" element={<Progress />} />
 
-        <Route
-          path="/progress"
-          element={<Progress />}
-        />
-
-        {/* ================= ARTICLES ================= */}
-
-        <Route
-          path="/articles"
-          element={<Articles />}
-        />
-
-        {/* ================= COMMUNITY ================= */}
-
-        <Route
-          path="/community"
-          element={<Community />}
-        />
-
-        {/* ================= CONTACT ================= */}
-
-        <Route
-          path="/contact"
-          element={<Contact />}
-        />
+        {/* ================= ARTICLES & COMMUNITY ================= */}
+        <Route path="/articles" element={<Articles />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/contact" element={<Contact />} />
 
         {/* ================= AUTHENTICATION ================= */}
-
-        <Route
-          path="/login"
-          element={<Login />}
-        />
-
-        <Route
-          path="/register"
-          element={<Register />}
-        />
-
-        {/* ================= OTP VERIFICATION ================= */}
-
-        <Route
-          path="/verify-otp"
-          element={<OTP />}
-        />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/verify-otp" element={<OTP />} />
 
         {/* ================= PROVIDER REGISTRATION ================= */}
-
-        <Route
-          path="/mentor-register"
-          element={<MentorRegister />}
-        />
-
+        <Route path="/mentor-register" element={<MentorRegister />} />
         <Route
           path="/psychologist-register"
           element={<PsychologistRegister />}
         />
 
         {/* ================= BOOKING ================= */}
-
-        <Route
-          path="/book-session"
-          element={<BookSession />}
-        />
+        <Route path="/book-session" element={<BookSession />} />
 
         {/* ================= ADMIN DASHBOARD ================= */}
+        <Route path="/admin-dashboard" element={<AdminDashboard />} />
 
-        <Route
-          path="/admin-dashboard"
-          element={<AdminDashboard />}
-        />
-
+        {/* ================= FALLBACK ================= */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-
     </BrowserRouter>
   );
 }

@@ -1,6 +1,9 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 
+const API_URL =
+  import.meta.env.VITE_API_URL || "https://swastprova-2.onrender.com";
+
 function BookSession() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -8,24 +11,15 @@ function BookSession() {
   const provider = location.state || {};
 
   const providerName =
-    provider.providerName ||
-    provider.name ||
-    "Provider";
+    provider.providerName || provider.name || "Provider";
 
   const providerRole =
-    provider.providerRole ||
-    provider.role ||
-    "Mentor";
+    provider.providerRole || provider.role || "Mentor";
 
   const providerEmail =
-    provider.providerEmail ||
-    provider.email ||
-    "";
+    provider.providerEmail || provider.email || "";
 
-  const sessionFee =
-    provider.sessionFee ||
-    provider.fee ||
-    "500";
+  const sessionFee = provider.sessionFee || provider.fee || "500";
 
   const [formData, setFormData] = useState({
     name: "",
@@ -46,11 +40,13 @@ function BookSession() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-
     setFormData((prev) => ({
       ...prev,
       [name]: value,
     }));
+    if (status.message) {
+      setStatus({ type: "", message: "" });
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -67,7 +63,6 @@ function BookSession() {
         message:
           "Provider email is not available. Please go back and select the provider again.",
       });
-
       return;
     }
 
@@ -82,7 +77,6 @@ function BookSession() {
         type: "error",
         message: "Please fill all required booking details.",
       });
-
       return;
     }
 
@@ -93,17 +87,14 @@ function BookSession() {
         type: "error",
         message: "Please enter a valid email address.",
       });
-
       return;
     }
 
     if (!emailRegex.test(providerEmail.trim())) {
       setStatus({
         type: "error",
-        message:
-          "The selected provider has an invalid email address.",
+        message: "The selected provider has an invalid email address.",
       });
-
       return;
     }
 
@@ -112,56 +103,33 @@ function BookSession() {
 
       const bookingData = {
         customerName: formData.name.trim(),
-
-        customerEmail: formData.email
-          .trim()
-          .toLowerCase(),
-
+        customerEmail: formData.email.trim().toLowerCase(),
         customerPhone: formData.phone.trim(),
-
         providerName: providerName,
-
         providerRole: providerRole,
-
-        providerEmail: providerEmail
-          .trim()
-          .toLowerCase(),
-
+        providerEmail: providerEmail.trim().toLowerCase(),
         date: formData.date,
-
         time: formData.time,
-
         paymentMethod: formData.paymentMethod,
-
         sessionFee: sessionFee,
-
         message: formData.message.trim(),
       };
 
-      console.log("Sending booking request:", bookingData);
-
-      const response = await fetch(
-        "https://swastprova-2.onrender.com/book-appointment",
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
-          body: JSON.stringify(bookingData),
-        }
-      );
+      const response = await fetch(`${API_URL}/book-appointment`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(bookingData),
+      });
 
       const responseText = await response.text();
-
       let data;
 
       try {
         data = JSON.parse(responseText);
       } catch (error) {
         console.error("Invalid server response:", responseText);
-
         data = {
           success: false,
           message:
@@ -169,13 +137,8 @@ function BookSession() {
         };
       }
 
-      console.log("Booking server response:", data);
-
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message ||
-            "Unable to send booking request."
-        );
+        throw new Error(data.message || "Unable to send booking request.");
       }
 
       setStatus({
@@ -196,7 +159,6 @@ function BookSession() {
       });
     } catch (error) {
       console.error("BOOKING ERROR:", error);
-
       setStatus({
         type: "error",
         message:
@@ -208,356 +170,521 @@ function BookSession() {
     }
   };
 
-  const today = new Date()
-    .toISOString()
-    .split("T")[0];
+  const today = new Date().toISOString().split("T")[0];
+
+  const initials = providerName
+    .replace(/^Dr\.?\s+/i, "")
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#f5f7fb",
-        padding: "40px 20px",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "850px",
-          margin: "0 auto",
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          style={{
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            fontSize: "16px",
-            marginBottom: "20px",
-            color: "#2563eb",
-            fontWeight: "600",
-          }}
-        >
-          ← Back
-        </button>
-
-        <div
-          style={{
-            background: "#ffffff",
-            borderRadius: "18px",
-            padding: "30px",
-            boxShadow:
-              "0 10px 30px rgba(0,0,0,0.08)",
-          }}
-        >
-          <div
-            style={{
-              marginBottom: "25px",
-            }}
-          >
-            <h1
-              style={{
-                margin: "0 0 8px",
-                fontSize: "30px",
-                color: "#111827",
-              }}
-            >
-              Book a Session
-            </h1>
-
-            <p
-              style={{
-                margin: 0,
-                color: "#6b7280",
-                fontSize: "15px",
-              }}
-            >
-              Schedule a session with your selected provider.
+    <div className="sp-book-page">
+      <div className="sp-container">
+        {/* ================= HEADER ================= */}
+        <header className="sp-book-header">
+          <div>
+            <span className="sp-pill">1-ON-1 SESSION SCHEDULING</span>
+            <h1>Book a Session</h1>
+            <p>
+              Choose a convenient date and time to connect privately with your
+              selected provider.
             </p>
           </div>
 
-          <div
-            style={{
-              background: "#eff6ff",
-              border: "1px solid #dbeafe",
-              borderRadius: "14px",
-              padding: "20px",
-              marginBottom: "25px",
-            }}
+          <button
+            type="button"
+            className="sp-btn-secondary"
+            onClick={() => navigate(-1)}
           >
-            <h2
-              style={{
-                margin: "0 0 12px",
-                fontSize: "20px",
-                color: "#1e3a8a",
-              }}
-            >
-              Provider Details
-            </h2>
+            ← Back
+          </button>
+        </header>
 
-            <p style={{ margin: "7px 0" }}>
-              <strong>Name:</strong>{" "}
-              {providerName}
-            </p>
-
-            <p style={{ margin: "7px 0" }}>
-              <strong>Role:</strong>{" "}
-              {providerRole}
-            </p>
-
-            <p style={{ margin: "7px 0" }}>
-              <strong>Session Fee:</strong>{" "}
-              ₹{sessionFee}
-            </p>
-
-            <p
-              style={{
-                margin: "7px 0",
-                wordBreak: "break-word",
-              }}
-            >
-              <strong>Email:</strong>{" "}
-              {providerEmail || "Not available"}
-            </p>
-          </div>
-
-          {status.message && (
-            <div
-              style={{
-                padding: "14px 16px",
-                borderRadius: "10px",
-                marginBottom: "20px",
-                background:
-                  status.type === "success"
-                    ? "#ecfdf5"
-                    : "#fef2f2",
-                border:
-                  status.type === "success"
-                    ? "1px solid #a7f3d0"
-                    : "1px solid #fecaca",
-                color:
-                  status.type === "success"
-                    ? "#047857"
-                    : "#b91c1c",
-                lineHeight: "1.5",
-              }}
-            >
-              {status.message}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit}>
-            <div style={{ marginBottom: "18px" }}>
-              <label
-                htmlFor="name"
-                style={labelStyle}
-              >
-                Full Name *
-              </label>
-
-              <input
-                id="name"
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                placeholder="Enter your full name"
-                required
-                autoComplete="name"
-                style={inputStyle}
-              />
-            </div>
-
-            <div style={{ marginBottom: "18px" }}>
-              <label
-                htmlFor="email"
-                style={labelStyle}
-              >
-                Email Address *
-              </label>
-
-              <input
-                id="email"
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="Enter your email"
-                required
-                autoComplete="email"
-                style={inputStyle}
-              />
-            </div>
-
-            <div style={{ marginBottom: "18px" }}>
-              <label
-                htmlFor="phone"
-                style={labelStyle}
-              >
-                Phone Number *
-              </label>
-
-              <input
-                id="phone"
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                placeholder="Enter your phone number"
-                required
-                autoComplete="tel"
-                style={inputStyle}
-              />
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: "18px",
-                marginBottom: "18px",
-              }}
-            >
+        {/* ================= MAIN SPLIT GRID ================= */}
+        <div className="sp-book-grid">
+          {/* LEFT: PROVIDER SUMMARY */}
+          <aside className="sp-provider-summary">
+            <div className="sp-prov-top">
+              <div className="sp-prov-avatar">{initials || "P"}</div>
               <div>
-                <label
-                  htmlFor="date"
-                  style={labelStyle}
-                >
-                  Session Date *
-                </label>
-
-                <input
-                  id="date"
-                  type="date"
-                  name="date"
-                  value={formData.date}
-                  onChange={handleChange}
-                  min={today}
-                  required
-                  style={inputStyle}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="time"
-                  style={labelStyle}
-                >
-                  Session Time *
-                </label>
-
-                <input
-                  id="time"
-                  type="time"
-                  name="time"
-                  value={formData.time}
-                  onChange={handleChange}
-                  required
-                  style={inputStyle}
-                />
+                <span className="sp-role-badge">{providerRole}</span>
+                <h2>{providerName}</h2>
               </div>
             </div>
 
-            <div style={{ marginBottom: "18px" }}>
-              <label
-                htmlFor="paymentMethod"
-                style={labelStyle}
-              >
-                Payment Method
-              </label>
+            <div className="sp-prov-rows">
+              <div className="sp-prov-row">
+                <span>Session Fee</span>
+                <strong>₹{sessionFee}</strong>
+              </div>
 
-              <select
-                id="paymentMethod"
-                name="paymentMethod"
-                value={formData.paymentMethod}
-                onChange={handleChange}
-                style={inputStyle}
-              >
-                <option value="cash">
-                  Cash / Pay Later
-                </option>
+              <div className="sp-prov-row">
+                <span>Contact Email</span>
+                <strong className="sp-break-email">
+                  {providerEmail || "Not available"}
+                </strong>
+              </div>
 
-                <option value="upi">
-                  UPI
-                </option>
-
-                <option value="online">
-                  Online Payment
-                </option>
-              </select>
+              <div className="sp-prov-row last">
+                <span>Session Format</span>
+                <strong>Private 1-on-1 Consultation</strong>
+              </div>
             </div>
 
-            <div style={{ marginBottom: "25px" }}>
-              <label
-                htmlFor="message"
-                style={labelStyle}
-              >
-                Additional Message
-              </label>
+            <div className="sp-prov-note">
+              <strong>How booking works:</strong> Once you submit your preferred
+              slot, confirmation details are sent to both you and{" "}
+              {providerName} via email.
+            </div>
+          </aside>
 
-              <textarea
-                id="message"
-                name="message"
-                value={formData.message}
-                onChange={handleChange}
-                placeholder="Tell us anything you'd like the provider to know..."
-                rows="5"
-                style={{
-                  ...inputStyle,
-                  resize: "vertical",
-                  minHeight: "120px",
-                }}
-              />
+          {/* RIGHT: BOOKING FORM */}
+          <section className="sp-book-form-card">
+            <div className="sp-form-head">
+              <span className="sp-kicker">YOUR DETAILS</span>
+              <h2>Schedule Appointment</h2>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                width: "100%",
-                border: "none",
-                borderRadius: "10px",
-                padding: "15px 20px",
-                background: loading
-                  ? "#93c5fd"
-                  : "#2563eb",
-                color: "#ffffff",
-                fontSize: "16px",
-                fontWeight: "700",
-                cursor: loading
-                  ? "not-allowed"
-                  : "pointer",
-              }}
-            >
-              {loading
-                ? "Sending Request..."
-                : "Book Session"}
-            </button>
-          </form>
+            {status.message && (
+              <div
+                className={`sp-alert ${
+                  status.type === "success"
+                    ? "sp-alert-success"
+                    : "sp-alert-error"
+                }`}
+                role={status.type === "error" ? "alert" : "status"}
+              >
+                {status.message}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="sp-book-form">
+              <div className="sp-field">
+                <label htmlFor="name">
+                  Full Name <span className="sp-req">*</span>
+                </label>
+                <input
+                  id="name"
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  placeholder="Enter your full name"
+                  required
+                  autoComplete="name"
+                />
+              </div>
+
+              <div className="sp-grid-2">
+                <div className="sp-field">
+                  <label htmlFor="email">
+                    Email Address <span className="sp-req">*</span>
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    placeholder="you@example.com"
+                    required
+                    autoComplete="email"
+                  />
+                </div>
+
+                <div className="sp-field">
+                  <label htmlFor="phone">
+                    Phone Number <span className="sp-req">*</span>
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    placeholder="Enter your phone number"
+                    required
+                    autoComplete="tel"
+                  />
+                </div>
+              </div>
+
+              <div className="sp-grid-2">
+                <div className="sp-field">
+                  <label htmlFor="date">
+                    Session Date <span className="sp-req">*</span>
+                  </label>
+                  <input
+                    id="date"
+                    type="date"
+                    name="date"
+                    value={formData.date}
+                    onChange={handleChange}
+                    min={today}
+                    required
+                  />
+                </div>
+
+                <div className="sp-field">
+                  <label htmlFor="time">
+                    Session Time <span className="sp-req">*</span>
+                  </label>
+                  <input
+                    id="time"
+                    type="time"
+                    name="time"
+                    value={formData.time}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="sp-field">
+                <label htmlFor="paymentMethod">Payment Method</label>
+                <select
+                  id="paymentMethod"
+                  name="paymentMethod"
+                  value={formData.paymentMethod}
+                  onChange={handleChange}
+                >
+                  <option value="cash">Cash / Pay Later</option>
+                  <option value="upi">UPI</option>
+                  <option value="online">Online Payment</option>
+                </select>
+              </div>
+
+              <div className="sp-field">
+                <label htmlFor="message">Additional Note (Optional)</label>
+                <textarea
+                  id="message"
+                  name="message"
+                  value={formData.message}
+                  onChange={handleChange}
+                  placeholder="Share anything you'd like the provider to know beforehand..."
+                  rows={4}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="sp-btn-primary"
+              >
+                {loading ? "Sending Request..." : "Confirm Booking Request →"}
+              </button>
+            </form>
+          </section>
         </div>
       </div>
+
+      <style>{`
+        .sp-book-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          color: #1c2523;
+          padding: 44px 20px 76px;
+        }
+
+        .sp-container {
+          max-width: 1060px;
+          margin: 0 auto;
+        }
+
+        /* BUTTONS */
+        .sp-btn-primary {
+          width: 100%;
+          padding: 14px 22px;
+          border-radius: 10px;
+          border: 1.5px solid #183f39;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.95rem;
+          font-weight: 600;
+          cursor: pointer;
+          margin-top: 4px;
+        }
+
+        .sp-btn-primary:hover:not(:disabled) {
+          background-color: #24574f;
+        }
+
+        .sp-btn-primary:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+
+        .sp-btn-secondary {
+          padding: 11px 18px;
+          border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          color: #183f39;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sp-btn-secondary:hover {
+          border-color: #183f39;
+          background-color: #f4f7f5;
+        }
+
+        /* HEADER */
+        .sp-book-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 20px;
+          margin-bottom: 32px;
+        }
+
+        .sp-pill,
+        .sp-kicker {
+          display: inline-block;
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #183f39;
+          text-transform: uppercase;
+        }
+
+        .sp-pill {
+          padding: 5px 13px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          margin-bottom: 12px;
+        }
+
+        .sp-book-header h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(2rem, 4vw, 2.85rem);
+          margin-bottom: 8px;
+        }
+
+        .sp-book-header p {
+          max-width: 580px;
+          font-size: 0.98rem;
+          line-height: 1.65;
+          color: #4e5d59;
+        }
+
+        /* GRID */
+        .sp-book-grid {
+          display: grid;
+          grid-template-columns: 0.88fr 1.22fr;
+          gap: 24px;
+          align-items: start;
+        }
+
+        /* PROVIDER SUMMARY CARD */
+        .sp-provider-summary,
+        .sp-book-form-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          padding: 28px 30px;
+        }
+
+        .sp-prov-top {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding-bottom: 20px;
+          margin-bottom: 20px;
+          border-bottom: 1px solid #eeece6;
+        }
+
+        .sp-prov-avatar {
+          width: 52px;
+          height: 52px;
+          min-width: 52px;
+          border-radius: 14px;
+          background-color: #183f39;
+          color: #ffffff;
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.2rem;
+          font-weight: 600;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .sp-role-badge {
+          display: inline-block;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.72rem;
+          font-weight: 700;
+          text-transform: capitalize;
+          margin-bottom: 4px;
+        }
+
+        .sp-prov-top h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.35rem;
+          color: #1c2523;
+        }
+
+        .sp-prov-rows {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          margin-bottom: 20px;
+        }
+
+        .sp-prov-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 12px;
+          padding-bottom: 12px;
+          border-bottom: 1px solid #f1efe9;
+          font-size: 0.9rem;
+        }
+
+        .sp-prov-row.last {
+          border-bottom: none;
+          padding-bottom: 0;
+        }
+
+        .sp-prov-row span {
+          color: #5c6e69;
+        }
+
+        .sp-prov-row strong {
+          color: #1c2523;
+          text-align: right;
+        }
+
+        .sp-break-email {
+          word-break: break-word;
+        }
+
+        .sp-prov-note {
+          padding: 14px 16px;
+          border-radius: 10px;
+          background-color: #f3f1ec;
+          font-size: 0.84rem;
+          line-height: 1.55;
+          color: #4e5d59;
+        }
+
+        /* FORM */
+        .sp-form-head {
+          margin-bottom: 20px;
+        }
+
+        .sp-form-head h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.45rem;
+          margin-top: 4px;
+        }
+
+        .sp-alert {
+          padding: 12px 14px;
+          border-radius: 10px;
+          font-size: 0.88rem;
+          line-height: 1.5;
+          margin-bottom: 18px;
+        }
+
+        .sp-alert-success {
+          background-color: #e6efe9;
+          border: 1px solid #b8d4c5;
+          color: #183f39;
+        }
+
+        .sp-alert-error {
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+        }
+
+        .sp-book-form {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .sp-grid-2 {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 16px;
+        }
+
+        .sp-field {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .sp-field label {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #1c2523;
+        }
+
+        .sp-req {
+          color: #b91c1c;
+        }
+
+        .sp-field input,
+        .sp-field select,
+        .sp-field textarea {
+          width: 100%;
+          padding: 12px 14px;
+          border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #faf9f6;
+          font-size: 0.95rem;
+          color: #1c2523;
+          outline: none;
+          font-family: inherit;
+        }
+
+        .sp-field input:focus,
+        .sp-field select:focus,
+        .sp-field textarea:focus {
+          border-color: #183f39;
+          background-color: #ffffff;
+          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-field textarea {
+          resize: vertical;
+          min-height: 105px;
+        }
+
+        @media (max-width: 840px) {
+          .sp-book-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .sp-book-header {
+            flex-direction: column;
+          }
+        }
+
+        @media (max-width: 560px) {
+          .sp-grid-2 {
+            grid-template-columns: 1fr;
+          }
+
+          .sp-provider-summary,
+          .sp-book-form-card {
+            padding: 22px 18px;
+          }
+        }
+      `}</style>
     </div>
   );
 }
-
-const labelStyle = {
-  display: "block",
-  marginBottom: "7px",
-  fontWeight: "600",
-  color: "#374151",
-};
-
-const inputStyle = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "12px 14px",
-  border: "1px solid #d1d5db",
-  borderRadius: "9px",
-  fontSize: "15px",
-  outline: "none",
-  background: "#ffffff",
-};
 
 export default BookSession;

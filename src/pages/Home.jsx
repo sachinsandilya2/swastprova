@@ -1,20 +1,151 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+const SUPPORT_SECTIONS = [
+  {
+    id: "ai-compass",
+    number: "01",
+    tag: "AI GUIDANCE",
+    title: "Life Compass AI Companion",
+    summary:
+      "A calm, private space to untangle late-night overthinking, exam stress, and everyday confusion through thoughtful conversation.",
+    buttonText: "Open AI Chat",
+    route: "/LiveChat",
+    details: {
+      whoIsItFor:
+        "Students feeling overwhelmed, lonely, or stuck in repetitive thoughts who want immediate, judgment-free reflection.",
+      howItWorks:
+        "Share what is on your mind in simple English or Hinglish. Swastprova AI helps organize your thoughts, suggests grounding exercises, and guides you toward practical next steps.",
+      highlights: [
+        "Available 24/7 with zero waiting time",
+        "Non-diagnostic, supportive, and strictly private",
+        "Automatically suggests human help if distress feels heavy",
+      ],
+    },
+  },
+  {
+    id: "assessment",
+    number: "02",
+    tag: "SELF-REFLECTION",
+    title: "Stress & Trauma Check-In",
+    summary:
+      "Understand your current emotional load with a structured, easy-to-answer self-reflection check-in designed for young minds.",
+    buttonText: "Start Check-In",
+    route: "/assessment",
+    details: {
+      whoIsItFor:
+        "Anyone unsure whether what they are experiencing is everyday academic pressure, burnout, or deeper emotional strain.",
+      howItWorks:
+        "Answer simple, relatable questions about your sleep, focus, mood, and stress triggers. Receive a clear summary of your current state and recommended support paths.",
+      highlights: [
+        "Takes less than 3 minutes to complete",
+        "Clear, plain-language insights without medical jargon",
+        "Option to try Voice Assessment as well",
+      ],
+    },
+  },
+  {
+    id: "psychologists",
+    number: "03",
+    tag: "PROFESSIONAL CARE",
+    title: "Verified Psychologists",
+    summary:
+      "Connect one-on-one with qualified mental health professionals in a confidential, stigma-free environment.",
+    buttonText: "Explore Psychologists",
+    route: "/psychologists",
+    details: {
+      whoIsItFor:
+        "Students and young adults dealing with persistent anxiety, emotional trauma, grief, or situations where AI guidance is not enough.",
+      howItWorks:
+        "Browse verified psychologist profiles, check their specialization areas, and book a private session at a time that fits your schedule.",
+      highlights: [
+        "Admin-verified credentials and qualifications",
+        "Confidential 1-on-1 online sessions",
+        "Transparent booking with no awkward phone calls",
+      ],
+    },
+  },
+  {
+    id: "mentors",
+    number: "04",
+    tag: "PEER & CAREER DIRECTION",
+    title: "Student & Career Mentors",
+    summary:
+      "Talk to relatable seniors and mentors who understand college pressure, career doubt, and finding your footing.",
+    buttonText: "Meet Mentors",
+    route: "/mentors",
+    details: {
+      whoIsItFor:
+        "Students facing fear of failure, lack of direction, hostel homesickness, or difficult academic decisions.",
+      howItWorks:
+        "Select a mentor whose journey resonates with yours and have a grounded, practical conversation about how they navigated similar phases.",
+      highlights: [
+        "Real-world advice from experienced peers and seniors",
+        "Focused on clarity, habits, and confidence building",
+        "Simple, supportive, and approachable format",
+      ],
+    },
+  },
+  {
+    id: "health-library",
+    number: "05",
+    tag: "WELL-BEING LIBRARY",
+    title: "Mental & Holistic Health Guides",
+    summary:
+      "Practical, easy-to-read articles and daily tools on sleep hygiene, burnout recovery, emotional balance, and focus.",
+    buttonText: "Explore Health",
+    route: "/health",
+    details: {
+      whoIsItFor:
+        "Learners who prefer reading, self-paced habit building, and understanding how daily routines affect mental health.",
+      howItWorks:
+        "Explore curated articles, track your well-being progress over time, and build small sustainable routines.",
+      highlights: [
+        "Actionable guides written in simple language",
+        "Covers both mind and physical lifestyle habits",
+        "Integrated with your personal Progress Tracker",
+      ],
+    },
+  },
+  {
+    id: "emergency",
+    number: "06",
+    tag: "IMMEDIATE SAFETY NET",
+    title: "Emergency & Protection Support",
+    summary:
+      "Direct access to verified 24/7 national crisis helplines, distress monitoring, and confidential victim support.",
+    buttonText: "View Emergency Help",
+    route: "/emergency-support",
+    details: {
+      whoIsItFor:
+        "Anyone in acute emotional distress, facing harassment/safety threats, or needing immediate human intervention.",
+      howItWorks:
+        "One-tap access to official Indian mental health helplines (including Tele-MANAS 14416) and confidential protection resources.",
+      highlights: [
+        "Direct toll-free helpline numbers ready to call",
+        "Dedicated Protection & Case Support dashboard",
+        "Zero login barrier for emergency resources",
+      ],
+    },
+  },
+];
+
 export default function Home() {
   const navigate = useNavigate();
+
+  const [expandedId, setExpandedId] = useState(null);
 
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [adminId, setAdminId] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminError, setAdminError] = useState("");
 
+  const toggleExpand = (id) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+  };
+
   const handleAdminLogin = () => {
-    if (
-      adminId === "admin" &&
-      adminPassword === "Swastprova@123"
-    ) {
+    if (adminId === "admin" && adminPassword === "Swastprova@123") {
       setAdminError("");
       setShowAdminLogin(false);
       navigate("/admin-dashboard");
@@ -24,960 +155,898 @@ export default function Home() {
   };
 
   return (
-    <div style={styles.page}>
-
-      {/* ================= ADMIN BUTTON ================= */}
-
+    <div className="sp-home">
+      {/* ================= ADMIN PORTAL TRIGGER ================= */}
       <button
-        style={styles.adminButton}
+        className="sp-admin-trigger"
         onClick={() => {
           setShowAdminLogin(true);
           setAdminError("");
         }}
       >
-        🔐 Admin Approval
+        Admin Portal
       </button>
 
-      {/* ================= ADMIN LOGIN ================= */}
-
+      {/* ================= ADMIN LOGIN MODAL ================= */}
       {showAdminLogin && (
-        <div style={styles.adminOverlay}>
-          <div style={styles.adminLoginBox}>
-
+        <div className="sp-modal-overlay">
+          <div className="sp-modal-box">
             <button
-              style={styles.closeAdmin}
+              className="sp-modal-close"
               onClick={() => setShowAdminLogin(false)}
+              aria-label="Close modal"
             >
               ×
             </button>
 
-            <div style={styles.adminIcon}>🔐</div>
-
-            <h2 style={styles.adminTitle}>
-              Admin Approval
-            </h2>
-
-            <p style={styles.adminSubtitle}>
-              Login to manage mentor & psychologist approvals
-            </p>
+            <span className="sp-modal-tag">STAFF ACCESS</span>
+            <h2>Admin Approval</h2>
+            <p>Sign in to review mentor and psychologist verifications.</p>
 
             <input
               type="text"
               placeholder="Admin ID"
               value={adminId}
               onChange={(e) => setAdminId(e.target.value)}
-              style={styles.adminInput}
             />
 
             <input
               type="password"
               placeholder="Password"
               value={adminPassword}
-              onChange={(e) =>
-                setAdminPassword(e.target.value)
-              }
+              onChange={(e) => setAdminPassword(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleAdminLogin();
-                }
+                if (e.key === "Enter") handleAdminLogin();
               }}
-              style={styles.adminInput}
             />
 
-            {adminError && (
-              <p style={styles.adminError}>
-                ❌ {adminError}
-              </p>
-            )}
+            {adminError && <div className="sp-modal-error">{adminError}</div>}
 
-            <button
-              style={styles.adminLoginButton}
-              onClick={handleAdminLogin}
-            >
-              Login to Admin Panel →
+            <button className="sp-btn-primary w-full" onClick={handleAdminLogin}>
+              Continue to Dashboard →
             </button>
           </div>
         </div>
       )}
 
-      {/* ================= HERO ================= */}
+      {/* ================= HERO SECTION ================= */}
+      <section className="sp-hero">
+        <div className="sp-container sp-hero-grid">
+          <div className="sp-hero-left">
+            <div className="sp-pill">
+              <span className="sp-pill-dot"></span>
+              AI-Powered Health &amp; Personal Growth
+            </div>
 
-      <section style={styles.heroSection}>
+            <h1>
+              Your Mind.
+              <br />
+              <span className="sp-highlight-text">Your Health.</span>
+              <br />
+              Your Future.
+            </h1>
 
-        <div style={styles.glowOne}></div>
-        <div style={styles.glowTwo}></div>
+            <p className="sp-hero-subtitle">
+              Mental Health &bull; Mentorship &bull; AI Guidance
+            </p>
 
-        {/* HERO CONTENT */}
+            <p className="sp-hero-desc">
+              Swastprova helps you understand yourself, improve your well-being,
+              and move forward with the right guidance — because no one should
+              have to figure everything out alone.
+            </p>
 
-        <div style={styles.heroContent}>
+            <div className="sp-hero-actions">
+              <button
+                className="sp-btn-primary"
+                onClick={() => navigate("/assessment")}
+              >
+                Stress &amp; Trauma Assessment →
+              </button>
 
-          <div style={styles.badge}>
-            <span style={styles.badgeDot}></span>
+              <button
+                className="sp-btn-secondary"
+                onClick={() => navigate("/health")}
+              >
+                Explore Health
+              </button>
+            </div>
 
-            <span>
-              AI-Powered Health & Personal Growth
-            </span>
+            <div className="sp-hero-trust">
+              <span>✓ Simple</span>
+              <span>✓ Supportive</span>
+              <span>✓ Accessible</span>
+            </div>
           </div>
 
-          <div style={styles.logo}>
-            🌱
+          <div className="sp-hero-right">
+            <div className="sp-pathway-box">
+              <span className="sp-eyebrow-small">HOW IT WORKS</span>
+              <h3>Support at your own pace</h3>
+
+              <div
+                className="sp-pathway-step"
+                onClick={() => navigate("/assessment")}
+              >
+                <div className="sp-step-badge">1</div>
+                <div>
+                  <strong>Reflect privately</strong>
+                  <p>Check in with our AI companion or stress assessment.</p>
+                </div>
+              </div>
+
+              <div
+                className="sp-pathway-step"
+                onClick={() => navigate("/mentors")}
+              >
+                <div className="sp-step-badge">2</div>
+                <div>
+                  <strong>Find direction</strong>
+                  <p>Talk with student mentors who understand your journey.</p>
+                </div>
+              </div>
+
+              <div
+                className="sp-pathway-step last"
+                onClick={() => navigate("/psychologists")}
+              >
+                <div className="sp-step-badge">3</div>
+                <div>
+                  <strong>Get professional care</strong>
+                  <p>Book confidential 1-on-1 sessions with psychologists.</p>
+                </div>
+              </div>
+
+              <div className="sp-crisis-bar">
+                <span>Need urgent help right now?</span>
+                <button onClick={() => navigate("/emergency-support")}>
+                  Helplines →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= LINE-BY-LINE SERVICES SECTION ================= */}
+      <section className="sp-services-section">
+        <div className="sp-container">
+          <div className="sp-section-intro">
+            <span className="sp-eyebrow-small">WHAT WE OFFER</span>
+            <h2>Everything you need to move forward.</h2>
+            <p>
+              One platform for mental wellness, health awareness, and personal
+              growth. Jump straight in with the button, or click{" "}
+              <strong>See more</strong> to read the full details.
+            </p>
           </div>
 
-          <h1 style={styles.title}>
+          <div className="sp-rows-wrapper">
+            {SUPPORT_SECTIONS.map((item) => {
+              const isOpen = expandedId === item.id;
 
-            <span>Your Mind.</span>
+              return (
+                <article
+                  key={item.id}
+                  className={`sp-service-row ${isOpen ? "expanded" : ""}`}
+                >
+                  <div className="sp-row-main">
+                    <div className="sp-row-info">
+                      <div className="sp-row-meta">
+                        <span className="sp-row-num">{item.number}</span>
+                        <span className="sp-row-tag">{item.tag}</span>
+                      </div>
 
-            <br />
+                      <h3>{item.title}</h3>
+                      <p>{item.summary}</p>
+                    </div>
 
-            <span style={styles.gradientText}>
-              Your Health.
-            </span>
+                    <div className="sp-row-actions">
+                      <button
+                        className="sp-btn-primary sp-row-cta"
+                        onClick={() => navigate(item.route)}
+                      >
+                        {item.buttonText} →
+                      </button>
 
-            <br />
+                      <button
+                        type="button"
+                        className="sp-btn-seemore"
+                        onClick={() => toggleExpand(item.id)}
+                        aria-expanded={isOpen}
+                      >
+                        {isOpen ? "Show less −" : "See more +"}
+                      </button>
+                    </div>
+                  </div>
 
-            <span>Your Future.</span>
+                  {isOpen && (
+                    <div className="sp-row-details">
+                      <div className="sp-detail-grid">
+                        <div className="sp-detail-block">
+                          <h4>Who is this for?</h4>
+                          <p>{item.details.whoIsItFor}</p>
+                        </div>
 
-          </h1>
+                        <div className="sp-detail-block">
+                          <h4>How it helps you</h4>
+                          <p>{item.details.howItWorks}</p>
+                        </div>
 
-          <p style={styles.subtitle}>
-            Mental Health • Mentorship • AI Guidance
-          </p>
+                        <div className="sp-detail-block">
+                          <h4>Key highlights</h4>
+                          <ul>
+                            {item.details.highlights.map((point, index) => (
+                              <li key={index}>{point}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
-          <p style={styles.description}>
-            Swastprova helps you understand yourself,
-            improve your well-being and move forward
-            with the right guidance.
-          </p>
-
-          {/* BUTTONS */}
-
-          <div style={styles.buttonContainer}>
-
-            {/* ASSESSMENT BUTTON */}
-
+      {/* ================= RESPONSIBLE CARE DISCLAIMER ================= */}
+      <section className="sp-disclaimer-wrap">
+        <div className="sp-container">
+          <div className="sp-disclaimer-card">
+            <div className="sp-disclaimer-copy">
+              <h3>A safe, responsible space — not a medical diagnosis tool</h3>
+              <p>
+                Swastprova provides emotional guidance, peer mentorship, and
+                access to qualified professionals. Our AI tools do not diagnose
+                medical or psychiatric conditions. In a crisis, please call{" "}
+                <strong>Tele-MANAS (14416)</strong> or local emergency services
+                immediately.
+              </p>
+            </div>
             <button
-              style={styles.primaryBtn}
-              onClick={() => navigate("/assessment")}
+              className="sp-btn-light"
+              onClick={() => navigate("/emergency-support")}
             >
-              🧠 Stress & Trauma Assessment
-
-              <span style={styles.arrow}>
-                →
-              </span>
+              Emergency Helplines →
             </button>
-
-            <button
-              style={styles.secondaryBtn}
-              onClick={() => navigate("/health")}
-            >
-              🩺 Explore Health
-            </button>
-
           </div>
-
-          {/* TRUST */}
-
-          <div style={styles.trust}>
-            <span>✓ Simple</span>
-            <span>✓ Supportive</span>
-            <span>✓ Accessible</span>
-          </div>
-
         </div>
-
-        {/* ================= VISUAL ================= */}
-
-        <div style={styles.visualArea}>
-
-          <div style={styles.mainCircle}>
-
-            <div style={styles.innerCircle}>
-
-              <span style={styles.bigEmoji}>
-                🧠
-              </span>
-
-              <strong style={styles.circleTitle}>
-                Better
-                <br />
-                Every Day
-              </strong>
-
-              <span style={styles.circleText}>
-                Mind • Body • Growth
-              </span>
-
-            </div>
-
-          </div>
-
-          {/* CARD 1 */}
-
-          <div
-            style={{
-              ...styles.floatingCard,
-              ...styles.cardTop,
-            }}
-          >
-
-            <span>🧠</span>
-
-            <div style={styles.cardContent}>
-              <strong>Mental Wellness</strong>
-              <small>Understand your mind</small>
-            </div>
-
-          </div>
-
-          {/* CARD 2 */}
-
-          <div
-            style={{
-              ...styles.floatingCard,
-              ...styles.cardRight,
-            }}
-          >
-
-            <span>🤖</span>
-
-            <div style={styles.cardContent}>
-              <strong>AI Guidance</strong>
-              <small>Reflect & grow</small>
-            </div>
-
-          </div>
-
-          {/* CARD 3 */}
-
-          <div
-            style={{
-              ...styles.floatingCard,
-              ...styles.cardBottom,
-            }}
-          >
-
-            <span>🎯</span>
-
-            <div style={styles.cardContent}>
-              <strong>Personal Growth</strong>
-              <small>Build your future</small>
-            </div>
-
-          </div>
-
-        </div>
-
       </section>
 
-      {/* ================= FEATURES ================= */}
+      {/* ================= RESPONSIVE STYLES ================= */}
+      <style>{`
+        .sp-home {
+          min-height: 100vh;
+          width: 100%;
+          background-color: #faf9f6;
+          color: #1c2523;
+          overflow-x: hidden;
+        }
 
-      <section style={styles.featuresSection}>
+        .sp-container {
+          width: 90%;
+          max-width: 1140px;
+          margin: 0 auto;
+        }
 
-        <div style={styles.sectionHeader}>
+        /* BUTTONS */
+        .sp-btn-primary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 13px 22px;
+          border-radius: 10px;
+          border: 1.5px solid #183f39;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.94rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background-color 0.2s ease, transform 0.2s ease;
+        }
 
-          <span style={styles.sectionBadge}>
-            WHAT WE OFFER
-          </span>
+        .sp-btn-primary:hover {
+          background-color: #24574f;
+          transform: translateY(-1px);
+        }
 
-          <h2 style={styles.sectionTitle}>
-            Everything you need{" "}
-            <span style={styles.blueText}>
-              to move forward.
-            </span>
-          </h2>
+        .sp-btn-primary.w-full {
+          width: 100%;
+        }
 
-          <p style={styles.sectionDescription}>
-            One platform for mental wellness,
-            health awareness and personal growth.
-          </p>
+        .sp-btn-secondary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 13px 22px;
+          border-radius: 10px;
+          border: 1.5px solid #cbd5cf;
+          background-color: #ffffff;
+          color: #183f39;
+          font-size: 0.94rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
 
-        </div>
+        .sp-btn-secondary:hover {
+          border-color: #183f39;
+          background-color: #f4f7f5;
+        }
 
-        <div style={styles.featuresGrid}>
+        .sp-btn-seemore {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 11px 18px;
+          border-radius: 10px;
+          border: 1px solid #d5ddd8;
+          background-color: #faf9f6;
+          color: #183f39;
+          font-size: 0.88rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all 0.2s ease;
+        }
 
-          {/* FIXED ROUTE: /liveChat */}
+        .sp-btn-seemore:hover {
+          background-color: #e6efe9;
+          border-color: #183f39;
+        }
 
-          <FeatureCard
-            icon="🧭"
-            title="Life Compass AI"
-            description="Talk with Swastprova AI, reflect on your thoughts and get practical guidance."
-            onClick={() => navigate("/livechat")}
-          />
+        .sp-btn-light {
+          padding: 13px 22px;
+          border-radius: 10px;
+          border: none;
+          background-color: #ffffff;
+          color: #183f39;
+          font-size: 0.94rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
 
-          {/* ASSESSMENT */}
+        /* HERO SECTION */
+        .sp-hero {
+          padding: 64px 0 76px;
+          background-color: #faf9f6;
+          border-bottom: 1px solid #e3e0d8;
+        }
 
-          <FeatureCard
-            icon="🧠"
-            title="AI Stress & Trauma Assessment"
-            description="Get an AI-assisted assessment of possible stress and trauma indicators from your current interaction."
-            onClick={() => navigate("/assessment")}
-          />
+        .sp-hero-grid {
+          display: grid;
+          grid-template-columns: 1.25fr 0.95fr;
+          gap: 44px;
+          align-items: center;
+        }
 
-          {/* MENTAL HEALTH */}
+        .sp-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 14px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.8rem;
+          font-weight: 600;
+          margin-bottom: 20px;
+        }
 
-          <FeatureCard
-            icon="🧠"
-            title="Mental Health"
-            description="Learn about emotional well-being, stress management and healthy habits."
-            onClick={() => navigate("/mental-health")}
-          />
+        .sp-pill-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background-color: #183f39;
+        }
 
-          {/* PROFESSIONAL SUPPORT */}
+        .sp-hero-left h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(2.35rem, 4.8vw, 3.65rem);
+          line-height: 1.1;
+          color: #1c2523;
+          margin-bottom: 16px;
+          letter-spacing: -0.025em;
+        }
 
-          <FeatureCard
-            icon="👨‍⚕️"
-            title="Professional Support"
-            description="Explore psychologists and find the right support for your needs."
-            onClick={() => navigate("/psychologists")}
-          />
+        .sp-highlight-text {
+          color: #183f39;
+        }
 
-          {/* MENTORSHIP */}
+        .sp-hero-subtitle {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #183f39;
+          letter-spacing: 0.01em;
+          margin-bottom: 14px;
+        }
 
-          <FeatureCard
-            icon="🎓"
-            title="Mentorship"
-            description="Connect with mentors and learn from people with experience."
-            onClick={() => navigate("/mentors")}
-          />
+        .sp-hero-desc {
+          font-size: 1.02rem;
+          line-height: 1.75;
+          color: #4e5d59;
+          margin-bottom: 28px;
+          max-width: 560px;
+        }
 
-        </div>
+        .sp-hero-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-bottom: 24px;
+        }
 
-      </section>
+        .sp-hero-trust {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 18px;
+          font-size: 0.88rem;
+          font-weight: 600;
+          color: #5c6e69;
+        }
 
-      {/* ================= STATS ================= */}
+        /* RIGHT PATHWAY CARD */
+        .sp-pathway-box {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 18px;
+          padding: 26px;
+          box-shadow: 0 8px 26px rgba(24, 63, 57, 0.05);
+        }
 
-      <section style={styles.statsSection}>
+        .sp-eyebrow-small {
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.09em;
+          color: #2c6e62;
+          margin-bottom: 6px;
+        }
 
-        <div style={styles.stat}>
-          <strong>01</strong>
-          <span>AI Guidance</span>
-        </div>
+        .sp-pathway-box h3 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.35rem;
+          color: #1c2523;
+          margin-bottom: 18px;
+          padding-bottom: 14px;
+          border-bottom: 1px solid #eeece6;
+        }
 
-        <div style={styles.stat}>
-          <strong>02</strong>
-          <span>Health Awareness</span>
-        </div>
+        .sp-pathway-step {
+          display: flex;
+          align-items: flex-start;
+          gap: 14px;
+          padding-bottom: 14px;
+          margin-bottom: 14px;
+          border-bottom: 1px solid #f2f0ea;
+          cursor: pointer;
+        }
 
-        <div style={styles.stat}>
-          <strong>03</strong>
-          <span>Expert Support</span>
-        </div>
+        .sp-pathway-step.last {
+          border-bottom: none;
+          margin-bottom: 0;
+          padding-bottom: 4px;
+        }
 
-        <div style={styles.stat}>
-          <strong>04</strong>
-          <span>Personal Growth</span>
-        </div>
+        .sp-step-badge {
+          width: 30px;
+          height: 30px;
+          min-width: 30px;
+          border-radius: 8px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.82rem;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin-top: 2px;
+        }
 
-      </section>
+        .sp-pathway-step strong {
+          display: block;
+          font-size: 0.96rem;
+          color: #1c2523;
+          margin-bottom: 2px;
+        }
 
-      {/* ================= CTA ================= */}
+        .sp-pathway-step p {
+          font-size: 0.86rem;
+          line-height: 1.5;
+          color: #5c6e69;
+        }
 
-      <section style={styles.ctaSection}>
+        .sp-crisis-bar {
+          margin-top: 18px;
+          padding: 11px 14px;
+          border-radius: 10px;
+          background-color: #fdf4f2;
+          border: 1px solid #f5d6ce;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          font-size: 0.83rem;
+          color: #7c2d12;
+          font-weight: 500;
+        }
 
-        <div style={styles.ctaBox}>
+        .sp-crisis-bar button {
+          border: none;
+          background: transparent;
+          color: #b9381c;
+          font-weight: 700;
+          font-size: 0.83rem;
+          cursor: pointer;
+        }
 
-          <div style={styles.ctaEmoji}>
-            🌱
-          </div>
+        /* LINE-BY-LINE SERVICES SECTION */
+        .sp-services-section {
+          padding: 76px 0;
+          background-color: #f3f1ec;
+        }
 
-          <h2 style={styles.ctaTitle}>
-            Start your journey today.
-          </h2>
+        .sp-section-intro {
+          max-width: 680px;
+          margin-bottom: 40px;
+        }
 
-          <p style={styles.ctaText}>
-            Small steps today can create
-            a stronger tomorrow.
-          </p>
+        .sp-section-intro h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.75rem, 3.2vw, 2.45rem);
+          line-height: 1.2;
+          color: #1c2523;
+          margin-bottom: 12px;
+        }
 
-          <button
-            style={styles.ctaButton}
-            onClick={() => navigate("/assessment")}
-          >
-            Start with AI Stress Assessment →
-          </button>
+        .sp-section-intro p {
+          font-size: 1rem;
+          line-height: 1.7;
+          color: #4e5d59;
+        }
 
-        </div>
+        .sp-rows-wrapper {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
 
-      </section>
+        .sp-service-row {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          padding: 26px 28px;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
 
+        .sp-service-row:hover,
+        .sp-service-row.expanded {
+          border-color: #183f39;
+          box-shadow: 0 8px 24px rgba(24, 63, 57, 0.06);
+        }
+
+        .sp-row-main {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 28px;
+        }
+
+        .sp-row-info {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .sp-row-meta {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 10px;
+        }
+
+        .sp-row-num {
+          font-size: 0.78rem;
+          font-weight: 700;
+          color: #183f39;
+          background-color: #e6efe9;
+          padding: 3px 9px;
+          border-radius: 6px;
+        }
+
+        .sp-row-tag {
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.07em;
+          color: #5c6e69;
+        }
+
+        .sp-row-info h3 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.38rem;
+          color: #1c2523;
+          margin-bottom: 8px;
+        }
+
+        .sp-row-info p {
+          font-size: 0.96rem;
+          line-height: 1.65;
+          color: #4e5d59;
+          max-width: 650px;
+        }
+
+        .sp-row-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+
+        /* EXPANDED SEE MORE PANEL */
+        .sp-row-details {
+          margin-top: 22px;
+          padding-top: 22px;
+          border-top: 1px solid #ece9e1;
+          animation: fadeInRow 0.22s ease;
+        }
+
+        @keyframes fadeInRow {
+          from {
+            opacity: 0;
+            transform: translateY(-4px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .sp-detail-grid {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 20px;
+        }
+
+        .sp-detail-block {
+          background-color: #faf9f6;
+          border: 1px solid #eae7df;
+          border-radius: 12px;
+          padding: 18px;
+        }
+
+        .sp-detail-block h4 {
+          font-family: "Inter", sans-serif;
+          font-size: 0.84rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: #183f39;
+          margin-bottom: 8px;
+        }
+
+        .sp-detail-block p {
+          font-size: 0.9rem;
+          line-height: 1.6;
+          color: #4e5d59;
+        }
+
+        .sp-detail-block ul {
+          padding-left: 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .sp-detail-block li {
+          font-size: 0.89rem;
+          line-height: 1.5;
+          color: #364542;
+        }
+
+        /* DISCLAIMER */
+        .sp-disclaimer-wrap {
+          padding: 60px 0 72px;
+          background-color: #faf9f6;
+          border-top: 1px solid #e3e0d8;
+        }
+
+        .sp-disclaimer-card {
+          background-color: #183f39;
+          color: #ffffff;
+          border-radius: 18px;
+          padding: 32px 36px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+        }
+
+        .sp-disclaimer-copy h3 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.35rem;
+          color: #ffffff;
+          margin-bottom: 8px;
+        }
+
+        .sp-disclaimer-copy p {
+          font-size: 0.94rem;
+          line-height: 1.65;
+          color: #d6e4de;
+          max-width: 680px;
+        }
+
+        .sp-disclaimer-copy strong {
+          color: #ffffff;
+        }
+
+        /* ADMIN MODAL & TRIGGER */
+        .sp-admin-trigger {
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          z-index: 999;
+          padding: 8px 14px;
+          border-radius: 8px;
+          border: 1px solid #d5ddd8;
+          background-color: #ffffff;
+          color: #4e5d59;
+          font-size: 0.78rem;
+          font-weight: 600;
+          cursor: pointer;
+          box-shadow: 0 4px 12px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-modal-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 2000;
+          background-color: rgba(24, 37, 35, 0.52);
+          backdrop-filter: blur(4px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        }
+
+        .sp-modal-box {
+          position: relative;
+          width: 100%;
+          max-width: 400px;
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          padding: 32px 28px;
+          box-shadow: 0 20px 50px rgba(24, 63, 57, 0.16);
+        }
+
+        .sp-modal-close {
+          position: absolute;
+          top: 12px;
+          right: 16px;
+          border: none;
+          background: transparent;
+          font-size: 24px;
+          color: #5c6e69;
+          cursor: pointer;
+        }
+
+        .sp-modal-tag {
+          display: block;
+          text-align: center;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #183f39;
+          margin-bottom: 6px;
+        }
+
+        .sp-modal-box h2 {
+          text-align: center;
+          font-size: 1.5rem;
+          margin-bottom: 6px;
+        }
+
+        .sp-modal-box p {
+          text-align: center;
+          font-size: 0.88rem;
+          color: #5c6e69;
+          margin-bottom: 20px;
+        }
+
+        .sp-modal-box input {
+          width: 100%;
+          padding: 12px 14px;
+          margin-bottom: 12px;
+          border-radius: 9px;
+          border: 1px solid #d5ddd8;
+          background-color: #faf9f6;
+          font-size: 0.94rem;
+          outline: none;
+        }
+
+        .sp-modal-error {
+          color: #b91c1c;
+          font-size: 0.84rem;
+          font-weight: 500;
+          margin-bottom: 12px;
+        }
+
+        /* ================= RESPONSIVE MEDIA QUERIES ================= */
+        @media (max-width: 960px) {
+          .sp-hero-grid {
+            grid-template-columns: 1fr;
+            gap: 32px;
+          }
+
+          .sp-row-main {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 18px;
+          }
+
+          .sp-row-actions {
+            width: 100%;
+            flex-wrap: wrap;
+          }
+
+          .sp-detail-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+          }
+
+          .sp-disclaimer-card {
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 26px 24px;
+          }
+        }
+
+        @media (max-width: 600px) {
+          .sp-container {
+            width: calc(100% - 28px);
+          }
+
+          .sp-hero {
+            padding: 42px 0 54px;
+          }
+
+          .sp-hero-actions {
+            flex-direction: column;
+            width: 100%;
+          }
+
+          .sp-hero-actions button {
+            width: 100%;
+          }
+
+          .sp-services-section {
+            padding: 52px 0;
+          }
+
+          .sp-service-row {
+            padding: 20px 18px;
+          }
+
+          .sp-row-actions {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            width: 100%;
+          }
+
+          .sp-row-cta {
+            width: 100%;
+          }
+
+          .sp-btn-light {
+            width: 100%;
+          }
+        }
+      `}</style>
     </div>
   );
 }
-
-
-/* =====================================================
-   FEATURE CARD
-===================================================== */
-
-function FeatureCard({
-  icon,
-  title,
-  description,
-  onClick,
-}) {
-  return (
-    <div
-      style={styles.featureCard}
-      onClick={onClick}
-    >
-
-      <div style={styles.featureIcon}>
-        {icon}
-      </div>
-
-      <h3 style={styles.featureTitle}>
-        {title}
-      </h3>
-
-      <p style={styles.featureDescription}>
-        {description}
-      </p>
-
-      <span style={styles.learnMore}>
-        Explore →
-      </span>
-
-    </div>
-  );
-}
-
-
-/* =====================================================
-   STYLES
-===================================================== */
-
-const styles = {
-
-  /* ================= PAGE ================= */
-
-  page: {
-    minHeight: "100vh",
-    width: "100%",
-    maxWidth: "100%",
-    background: "#f8fafc",
-    color: "#0f172a",
-    overflowX: "hidden",
-  },
-
-  /* ================= ADMIN ================= */
-
-  adminButton: {
-    position: "fixed",
-    top: "85px",
-    right: "20px",
-    zIndex: 1000,
-    padding: "10px 15px",
-    border: "1px solid #cbd5e1",
-    borderRadius: "12px",
-    background: "#ffffff",
-    color: "#0f172a",
-    fontSize: "13px",
-    fontWeight: "800",
-    cursor: "pointer",
-    boxShadow:
-      "0 8px 25px rgba(15,23,42,0.12)",
-  },
-
-  adminOverlay: {
-    position: "fixed",
-    inset: 0,
-    zIndex: 2000,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "15px",
-    background: "rgba(15,23,42,0.55)",
-    backdropFilter: "blur(6px)",
-  },
-
-  adminLoginBox: {
-    position: "relative",
-    width: "100%",
-    maxWidth: "400px",
-    padding: "35px",
-    borderRadius: "22px",
-    background: "#ffffff",
-    boxShadow:
-      "0 30px 80px rgba(15,23,42,0.25)",
-    boxSizing: "border-box",
-  },
-
-  closeAdmin: {
-    position: "absolute",
-    top: "12px",
-    right: "15px",
-    border: "none",
-    background: "transparent",
-    fontSize: "28px",
-    color: "#64748b",
-    cursor: "pointer",
-  },
-
-  adminIcon: {
-    width: "60px",
-    height: "60px",
-    margin: "0 auto 15px",
-    borderRadius: "18px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "#eff6ff",
-    fontSize: "28px",
-  },
-
-  adminTitle: {
-    textAlign: "center",
-    margin: "0 0 8px",
-    color: "#0f172a",
-    fontSize: "24px",
-  },
-
-  adminSubtitle: {
-    textAlign: "center",
-    color: "#64748b",
-    fontSize: "13px",
-    lineHeight: "1.5",
-    marginBottom: "25px",
-  },
-
-  adminInput: {
-    width: "100%",
-    padding: "14px 15px",
-    marginBottom: "12px",
-    border: "1px solid #cbd5e1",
-    borderRadius: "12px",
-    outline: "none",
-    fontSize: "15px",
-    background: "#f8fafc",
-    boxSizing: "border-box",
-  },
-
-  adminError: {
-    margin: "5px 0 15px",
-    color: "#dc2626",
-    fontSize: "13px",
-    fontWeight: "600",
-  },
-
-  adminLoginButton: {
-    width: "100%",
-    padding: "14px",
-    border: "none",
-    borderRadius: "12px",
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    color: "#ffffff",
-    fontWeight: "800",
-    fontSize: "15px",
-    cursor: "pointer",
-  },
-
-  /* ================= HERO ================= */
-
-  heroSection: {
-    position: "relative",
-    width: "100%",
-    minHeight: "720px",
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "50px",
-    padding: "100px 6%",
-    background:
-      "linear-gradient(135deg,#eff6ff 0%,#ffffff 48%,#f5f3ff 100%)",
-    boxSizing: "border-box",
-    overflow: "hidden",
-  },
-
-  heroContent: {
-    position: "relative",
-    zIndex: 2,
-    flex: "1 1 500px",
-    width: "100%",
-    maxWidth: "700px",
-    minWidth: 0,
-  },
-
-  badge: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "9px",
-    padding: "9px 16px",
-    borderRadius: "50px",
-    background: "#ffffff",
-    border: "1px solid #dbeafe",
-    color: "#2563eb",
-    fontSize: "13px",
-    fontWeight: "700",
-    boxShadow:
-      "0 8px 25px rgba(37,99,235,0.08)",
-    marginBottom: "25px",
-    maxWidth: "100%",
-    boxSizing: "border-box",
-  },
-
-  badgeDot: {
-    width: "8px",
-    height: "8px",
-    minWidth: "8px",
-    borderRadius: "50%",
-    background: "#22c55e",
-  },
-
-  logo: {
-    fontSize: "42px",
-    marginBottom: "8px",
-  },
-
-  title: {
-    fontSize: "clamp(42px,6vw,76px)",
-    lineHeight: "1.05",
-    letterSpacing: "-3px",
-    margin: "0 0 22px",
-    fontWeight: "900",
-    maxWidth: "100%",
-  },
-
-  gradientText: {
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    WebkitBackgroundClip: "text",
-    WebkitTextFillColor: "transparent",
-  },
-
-  subtitle: {
-    fontSize: "20px",
-    lineHeight: "1.4",
-    color: "#2563eb",
-    fontWeight: "800",
-    marginBottom: "18px",
-  },
-
-  description: {
-    fontSize: "18px",
-    lineHeight: "1.8",
-    color: "#475569",
-    maxWidth: "600px",
-    marginBottom: "32px",
-  },
-
-  buttonContainer: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "15px",
-    width: "100%",
-  },
-
-  primaryBtn: {
-    padding: "16px 25px",
-    border: "none",
-    borderRadius: "14px",
-    background:
-      "linear-gradient(135deg,#2563eb,#4f46e5)",
-    color: "#fff",
-    cursor: "pointer",
-    fontSize: "16px",
-    fontWeight: "800",
-    boxShadow:
-      "0 10px 25px rgba(37,99,235,0.25)",
-  },
-
-  arrow: {
-    marginLeft: "12px",
-    fontSize: "20px",
-  },
-
-  secondaryBtn: {
-    padding: "16px 25px",
-    border: "1px solid #cbd5e1",
-    borderRadius: "14px",
-    background: "#fff",
-    color: "#0f172a",
-    cursor: "pointer",
-    fontSize: "16px",
-    fontWeight: "800",
-  },
-
-  trust: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "16px",
-    marginTop: "28px",
-    color: "#64748b",
-    fontSize: "14px",
-    fontWeight: "600",
-  },
-
-  /* ================= VISUAL ================= */
-
-  visualArea: {
-    position: "relative",
-    flex: "1 1 360px",
-    width: "100%",
-    maxWidth: "420px",
-    height: "420px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 1,
-  },
-
-  mainCircle: {
-    width: "330px",
-    height: "330px",
-    maxWidth: "78vw",
-    maxHeight: "78vw",
-    borderRadius: "50%",
-    background:
-      "linear-gradient(135deg,#dbeafe,#ede9fe)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow:
-      "0 30px 80px rgba(37,99,235,0.15)",
-  },
-
-  innerCircle: {
-    width: "250px",
-    height: "250px",
-    maxWidth: "65vw",
-    maxHeight: "65vw",
-    borderRadius: "50%",
-    background: "#ffffff",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow:
-      "inset 0 0 40px rgba(37,99,235,0.06)",
-  },
-
-  bigEmoji: {
-    fontSize: "58px",
-    marginBottom: "12px",
-  },
-
-  circleTitle: {
-    fontSize: "24px",
-    textAlign: "center",
-    lineHeight: "1.2",
-  },
-
-  circleText: {
-    marginTop: "10px",
-    color: "#64748b",
-    fontSize: "13px",
-    textAlign: "center",
-  },
-
-  floatingCard: {
-    position: "absolute",
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    padding: "12px 14px",
-    background: "rgba(255,255,255,0.96)",
-    border: "1px solid #e2e8f0",
-    borderRadius: "16px",
-    boxShadow:
-      "0 15px 35px rgba(15,23,42,0.10)",
-    fontSize: "23px",
-    backdropFilter: "blur(10px)",
-    maxWidth: "185px",
-    boxSizing: "border-box",
-  },
-
-  cardContent: {
-    minWidth: 0,
-    display: "flex",
-    flexDirection: "column",
-  },
-
-  cardTop: {
-    top: "5px",
-    left: "0",
-  },
-
-  cardRight: {
-    right: "0",
-    top: "155px",
-  },
-
-  cardBottom: {
-    bottom: "5px",
-    left: "20px",
-  },
-
-  /* ================= FEATURES ================= */
-
-  featuresSection: {
-    padding: "90px 6%",
-    background: "#ffffff",
-    boxSizing: "border-box",
-    width: "100%",
-    overflow: "hidden",
-  },
-
-  sectionHeader: {
-    textAlign: "center",
-    maxWidth: "700px",
-    margin: "0 auto 55px",
-  },
-
-  sectionBadge: {
-    color: "#2563eb",
-    fontSize: "12px",
-    fontWeight: "900",
-    letterSpacing: "2px",
-  },
-
-  sectionTitle: {
-    fontSize: "clamp(32px,4vw,48px)",
-    lineHeight: "1.15",
-    margin: "15px 0",
-    letterSpacing: "-1.5px",
-  },
-
-  blueText: {
-    color: "#2563eb",
-  },
-
-  sectionDescription: {
-    color: "#64748b",
-    fontSize: "17px",
-    lineHeight: "1.7",
-  },
-
-  featuresGrid: {
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit,minmax(min(230px,100%),1fr))",
-    gap: "22px",
-    maxWidth: "1200px",
-    width: "100%",
-    margin: "auto",
-  },
-
-  featureCard: {
-    padding: "30px",
-    borderRadius: "22px",
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    boxShadow:
-      "0 10px 30px rgba(15,23,42,0.06)",
-    cursor: "pointer",
-    transition: "all .3s ease",
-    minWidth: 0,
-    overflow: "hidden",
-  },
-
-  featureIcon: {
-    width: "58px",
-    height: "58px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "16px",
-    background: "#eff6ff",
-    fontSize: "27px",
-    marginBottom: "20px",
-  },
-
-  featureTitle: {
-    fontSize: "20px",
-    marginBottom: "10px",
-    lineHeight: "1.3",
-  },
-
-  featureDescription: {
-    color: "#64748b",
-    lineHeight: "1.7",
-    fontSize: "14px",
-  },
-
-  learnMore: {
-    display: "inline-block",
-    marginTop: "15px",
-    color: "#2563eb",
-    fontWeight: "800",
-    fontSize: "14px",
-  },
-
-  /* ================= STATS ================= */
-
-  statsSection: {
-    padding: "45px 6%",
-    background: "#0f172a",
-    color: "#ffffff",
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit,minmax(min(180px,100%),1fr))",
-    gap: "25px",
-    textAlign: "center",
-    boxSizing: "border-box",
-    width: "100%",
-  },
-
-  stat: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "7px",
-    minWidth: 0,
-  },
-
-  /* ================= CTA ================= */
-
-  ctaSection: {
-    padding: "80px 6%",
-    background:
-      "linear-gradient(135deg,#eff6ff,#f5f3ff)",
-    boxSizing: "border-box",
-    width: "100%",
-    overflow: "hidden",
-  },
-
-  ctaBox: {
-    maxWidth: "900px",
-    width: "100%",
-    margin: "auto",
-    textAlign: "center",
-    padding: "60px 20px",
-    borderRadius: "30px",
-    background: "#ffffff",
-    boxShadow:
-      "0 25px 70px rgba(15,23,42,0.08)",
-    boxSizing: "border-box",
-  },
-
-  ctaEmoji: {
-    fontSize: "45px",
-  },
-
-  ctaTitle: {
-    fontSize: "clamp(30px,4vw,46px)",
-    lineHeight: "1.2",
-    margin: "15px 0",
-  },
-
-  ctaText: {
-    color: "#64748b",
-    fontSize: "17px",
-    lineHeight: "1.6",
-    marginBottom: "28px",
-  },
-
-  ctaButton: {
-    padding: "15px 25px",
-    border: "none",
-    borderRadius: "14px",
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    color: "#ffffff",
-    cursor: "pointer",
-    fontSize: "16px",
-    fontWeight: "800",
-    maxWidth: "100%",
-  },
-};

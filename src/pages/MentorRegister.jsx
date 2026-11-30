@@ -17,6 +17,7 @@ export default function MentorRegister() {
     password: "",
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,6 +26,7 @@ export default function MentorRegister() {
       ...form,
       [e.target.name]: e.target.value,
     });
+    if (error) setError("");
   };
 
   const handleSubmit = async (e) => {
@@ -34,23 +36,22 @@ export default function MentorRegister() {
     setError("");
 
     try {
-      const userCredential =
-        await createUserWithEmailAndPassword(
-          auth,
-          form.email,
-          form.password
-        );
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        form.email.trim(),
+        form.password
+      );
 
       const user = userCredential.user;
 
       await setDoc(doc(db, "providers", user.uid), {
         uid: user.uid,
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        specialization: form.specialization,
-        experience: form.experience,
-        bio: form.bio,
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+        specialization: form.specialization.trim(),
+        experience: form.experience.trim(),
+        bio: form.bio.trim(),
         role: "mentor",
         status: "pending",
         createdAt: serverTimestamp(),
@@ -69,18 +70,11 @@ export default function MentorRegister() {
           "This email is already registered. Please use another email."
         );
       } else if (err.code === "auth/weak-password") {
-        setError(
-          "Password should be at least 6 characters."
-        );
+        setError("Password should be at least 6 characters.");
       } else if (err.code === "auth/invalid-email") {
-        setError(
-          "Please enter a valid email address."
-        );
+        setError("Please enter a valid email address.");
       } else {
-        setError(
-          err.message ||
-            "Something went wrong. Please try again."
-        );
+        setError(err.message || "Something went wrong. Please try again.");
       }
     } finally {
       setLoading(false);
@@ -88,103 +82,47 @@ export default function MentorRegister() {
   };
 
   return (
-    <div className="mentor-page">
-
-      {/* ================= HEADER ================= */}
-
-      <div className="mentor-container">
-
-        <div className="mentor-header">
-
-          <div className="mentor-icon">
-            🎓
-          </div>
-
-          <h1 className="mentor-title">
-            Join Swastprova as a Mentor
-          </h1>
-
-          <p className="mentor-description">
-            Share your knowledge, experience and guidance
-            to help people grow and achieve their goals.
+    <div className="sp-mentor-reg-page">
+      <div className="sp-reg-container">
+        {/* ================= HEADER ================= */}
+        <header className="sp-reg-header">
+          <span className="sp-reg-pill">MENTOR ONBOARDING</span>
+          <h1>Join Swastprova as a Mentor</h1>
+          <p>
+            Share your experience and practical guidance to help students
+            navigate academic and career pressure.
           </p>
-
-        </div>
-
+        </header>
 
         {/* ================= FORM CARD ================= */}
+        <div className="sp-reg-card">
+          <div className="sp-reg-accent-bar"></div>
 
-        <div className="mentor-card">
-
-          <div className="mentor-top-line"></div>
-
-          <div className="mentor-card-content">
-
-            {/* HEADER */}
-
-            <div className="form-main-header">
-
-              <h2>
-                Mentor Information
-              </h2>
-
-              <p>
-                Please provide accurate information for
-                verification.
-              </p>
-
+          <div className="sp-reg-body">
+            <div className="sp-reg-intro">
+              <h2>Mentor Application</h2>
+              <p>Provide accurate details for team verification.</p>
             </div>
 
-
-            {/* ERROR */}
-
             {error && (
-              <div className="form-error">
-
-                <span>⚠️</span>
-
-                <p>{error}</p>
-
+              <div className="sp-reg-error" role="alert">
+                {error}
               </div>
             )}
 
-
-            {/* ================= FORM ================= */}
-
-            <form
-              onSubmit={handleSubmit}
-              className="mentor-form"
-            >
-
-              {/* ================= PERSONAL ================= */}
-
-              <div className="form-section">
-
-                <div className="form-section-header">
-
-                  <div className="section-icon blue">
-                    👤
-                  </div>
-
+            <form onSubmit={handleSubmit} className="sp-reg-form">
+              {/* SECTION 01: PERSONAL */}
+              <div className="sp-form-block">
+                <div className="sp-block-head">
+                  <span className="sp-block-num">01</span>
                   <div>
-                    <h3>
-                      Personal Information
-                    </h3>
-
-                    <p>
-                      Basic contact details
-                    </p>
+                    <h3>Personal Information</h3>
+                    <small>Basic contact details</small>
                   </div>
-
                 </div>
 
-
-                <div className="form-grid">
-
-                  <FormField
-                    label="Full Name"
-                    required
-                  >
+                <div className="sp-grid-2">
+                  <FormField label="Full Name" required>
                     <input
                       type="text"
                       name="name"
@@ -192,31 +130,23 @@ export default function MentorRegister() {
                       value={form.name}
                       onChange={handleChange}
                       required
-                      className="form-input"
+                      className="sp-input"
                     />
                   </FormField>
 
-
-                  <FormField
-                    label="Email Address"
-                    required
-                  >
+                  <FormField label="Email Address" required>
                     <input
                       type="email"
                       name="email"
-                      placeholder="example@email.com"
+                      placeholder="you@example.com"
                       value={form.email}
                       onChange={handleChange}
                       required
-                      className="form-input"
+                      className="sp-input"
                     />
                   </FormField>
 
-
-                  <FormField
-                    label="Phone Number"
-                    required
-                  >
+                  <FormField label="Phone Number" required>
                     <input
                       type="tel"
                       name="phone"
@@ -224,60 +154,36 @@ export default function MentorRegister() {
                       value={form.phone}
                       onChange={handleChange}
                       required
-                      className="form-input"
+                      className="sp-input"
                     />
                   </FormField>
-
                 </div>
-
               </div>
 
-
-              {/* ================= PROFESSIONAL ================= */}
-
-              <div className="form-section">
-
-                <div className="form-section-header">
-
-                  <div className="section-icon violet">
-                    💼
-                  </div>
-
+              {/* SECTION 02: MENTORING DETAILS */}
+              <div className="sp-form-block">
+                <div className="sp-block-head">
+                  <span className="sp-block-num">02</span>
                   <div>
-                    <h3>
-                      Mentoring Details
-                    </h3>
-
-                    <p>
-                      Your expertise and experience
-                    </p>
+                    <h3>Mentoring Details</h3>
+                    <small>Your domain expertise and background</small>
                   </div>
-
                 </div>
 
-
-                <div className="form-grid">
-
-                  <FormField
-                    label="Specialization"
-                    required
-                  >
+                <div className="sp-grid-2">
+                  <FormField label="Specialization" required>
                     <input
                       type="text"
                       name="specialization"
-                      placeholder="e.g. Career, Education, Technology"
+                      placeholder="e.g. Career, Academics, Tech"
                       value={form.specialization}
                       onChange={handleChange}
                       required
-                      className="form-input"
+                      className="sp-input"
                     />
                   </FormField>
 
-
-                  <FormField
-                    label="Experience"
-                    required
-                  >
+                  <FormField label="Experience" required>
                     <input
                       type="text"
                       name="experience"
@@ -285,1030 +191,428 @@ export default function MentorRegister() {
                       value={form.experience}
                       onChange={handleChange}
                       required
-                      className="form-input"
+                      className="sp-input"
                     />
                   </FormField>
-
                 </div>
-
               </div>
 
-
-              {/* ================= ABOUT ================= */}
-
-              <div className="form-section">
-
-                <div className="form-section-header">
-
-                  <div className="section-icon green">
-                    ✨
-                  </div>
-
+              {/* SECTION 03: BIO */}
+              <div className="sp-form-block">
+                <div className="sp-block-head">
+                  <span className="sp-block-num">03</span>
                   <div>
-                    <h3>
-                      About You
-                    </h3>
-
-                    <p>
-                      Tell users about your mentoring approach
-                    </p>
+                    <h3>About You</h3>
+                    <small>Short summary visible on your public profile</small>
                   </div>
-
                 </div>
-
 
                 <FormField label="Mentor Bio">
-
                   <textarea
                     name="bio"
-                    placeholder="Tell us about your experience, skills and how you can help people..."
+                    placeholder="Briefly describe your background and how you help students..."
                     value={form.bio}
                     onChange={handleChange}
-                    rows={5}
-                    className="form-input textarea"
+                    rows={4}
+                    className="sp-input sp-textarea"
                   />
-
                 </FormField>
-
               </div>
 
-
-              {/* ================= ACCOUNT ================= */}
-
-              <div className="form-section">
-
-                <div className="form-section-header">
-
-                  <div className="section-icon yellow">
-                    🔐
-                  </div>
-
+              {/* SECTION 04: ACCOUNT SECURITY */}
+              <div className="sp-form-block last">
+                <div className="sp-block-head">
+                  <span className="sp-block-num">04</span>
                   <div>
-                    <h3>
-                      Account Security
-                    </h3>
-
-                    <p>
-                      Create your login password
-                    </p>
+                    <h3>Account Security</h3>
+                    <small>Set a password for your mentor dashboard</small>
                   </div>
-
                 </div>
 
-
-                <FormField
-                  label="Create Password"
-                  required
-                >
-
-                  <input
-                    type="password"
-                    name="password"
-                    placeholder="Minimum 6 characters"
-                    value={form.password}
-                    onChange={handleChange}
-                    minLength={6}
-                    required
-                    className="form-input"
-                  />
-
+                <FormField label="Create Password" required>
+                  <div className="sp-pass-wrap">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="Minimum 6 characters"
+                      value={form.password}
+                      onChange={handleChange}
+                      minLength={6}
+                      required
+                      className="sp-input sp-pass-input"
+                    />
+                    <button
+                      type="button"
+                      className="sp-pass-toggle"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
                 </FormField>
-
               </div>
 
-
-              {/* ================= REVIEW ================= */}
-
-              <div className="review-box">
-
-                <span className="review-icon">
-                  ℹ️
-                </span>
-
-                <div>
-
-                  <h4>
-                    Application Review
-                  </h4>
-
-                  <p>
-                    After submitting this form, your
-                    application will be reviewed by the
-                    Swastprova admin team. Your mentor
-                    profile will become visible to users
-                    only after approval.
-                  </p>
-
-                </div>
-
+              {/* VERIFICATION NOTICE */}
+              <div className="sp-review-notice">
+                <strong>Admin Verification</strong>
+                <p>
+                  Your profile is reviewed by the Swastprova team before going
+                  live to ensure student safety and quality guidance.
+                </p>
               </div>
 
+              {/* ACTIONS */}
+              <div className="sp-form-actions">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="sp-btn-submit"
+                >
+                  {loading ? "Submitting Application..." : "Apply as Mentor →"}
+                </button>
 
-              {/* ================= SUBMIT ================= */}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="submit-button"
-              >
-
-                {loading ? (
-                  <span className="loading-content">
-
-                    <span className="spinner"></span>
-
-                    Submitting Application...
-
-                  </span>
-                ) : (
-                  "Apply as Mentor →"
-                )}
-
-              </button>
-
-
-              {/* ================= BACK ================= */}
-
-              <button
-                type="button"
-                onClick={() =>
-                  navigate("/mentors")
-                }
-                className="back-button"
-              >
-                ← Back to Mentors
-              </button>
-
+                <button
+                  type="button"
+                  onClick={() => navigate("/mentors")}
+                  className="sp-btn-back"
+                >
+                  ← Back to Mentors
+                </button>
+              </div>
             </form>
-
           </div>
-
         </div>
 
-
-        {/* ================= TRUST ================= */}
-
-        <div className="trust-section">
-
-          <span>✓ Secure Registration</span>
-
-          <span>✓ Admin Verification</span>
-
-          <span>✓ Professional Profile</span>
-
+        {/* TRUST FOOTER */}
+        <div className="sp-reg-trust">
+          <span>✓ Secure Firebase Auth</span>
+          <span>✓ Manual Team Verification</span>
+          <span>✓ Confidential Platform</span>
         </div>
-
       </div>
 
-
-      {/* ================= RESPONSIVE CSS ================= */}
-
       <style>{`
-
-        * {
-          box-sizing: border-box;
+        .sp-mentor-reg-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          padding: 44px 20px 72px;
+          color: #1c2523;
         }
 
-        html,
-        body,
-        #root {
-          width: 100%;
-          max-width: 100%;
-          overflow-x: hidden;
-        }
-
-
-        .mentor-page {
-          width: 100%;
-          max-width: 100vw;
-          min-height: 100vh;
-
-          padding: 40px 20px 70px;
-
-          background:
-            linear-gradient(
-              135deg,
-              #f8fafc,
-              #eff6ff,
-              #f5f3ff
-            );
-
-          overflow-x: hidden;
-        }
-
-
-        .mentor-container {
-          width: 100%;
-          max-width: 900px;
+        .sp-reg-container {
+          max-width: 820px;
           margin: 0 auto;
         }
 
-
         /* HEADER */
-
-        .mentor-header {
-          width: 100%;
+        .sp-reg-header {
           text-align: center;
-          margin-bottom: 35px;
+          margin-bottom: 32px;
         }
 
-
-        .mentor-icon {
-          width: 72px;
-          height: 72px;
-
-          margin: 0 auto 18px;
-
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          border-radius: 20px;
-
-          background:
-            linear-gradient(
-              135deg,
-              #2563eb,
-              #7c3aed
-            );
-
-          font-size: 35px;
-
-          box-shadow:
-            0 12px 30px
-            rgba(37,99,235,0.20);
+        .sp-reg-pill {
+          display: inline-block;
+          padding: 5px 13px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          margin-bottom: 14px;
         }
 
-
-        .mentor-title {
-          width: 100%;
-
-          margin: 0;
-
-          color: #0f172a;
-
-          font-size: clamp(
-            30px,
-            5vw,
-            48px
-          );
-
+        .sp-reg-header h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.95rem, 4vw, 2.8rem);
           line-height: 1.15;
-
-          font-weight: 900;
-
-          letter-spacing: -1px;
-
-          word-break: normal;
-          overflow-wrap: normal;
-          white-space: normal;
+          color: #1c2523;
+          margin-bottom: 10px;
         }
 
-
-        .mentor-description {
-          width: 100%;
-          max-width: 650px;
-
-          margin: 15px auto 0;
-
-          color: #64748b;
-
-          font-size: 16px;
-
-          line-height: 1.7;
-
-          word-break: normal;
+        .sp-reg-header p {
+          max-width: 560px;
+          margin: 0 auto;
+          font-size: 0.98rem;
+          line-height: 1.65;
+          color: #4e5d59;
         }
-
 
         /* CARD */
-
-        .mentor-card {
-          width: 100%;
-          max-width: 100%;
-
-          background: #ffffff;
-
-          border-radius: 25px;
-
-          border: 1px solid #e2e8f0;
-
-          box-shadow:
-            0 25px 70px
-            rgba(15,23,42,0.08);
-
+        .sp-reg-card {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 18px;
           overflow: hidden;
+          box-shadow: 0 10px 30px rgba(24, 63, 57, 0.05);
         }
 
-
-        .mentor-top-line {
+        .sp-reg-accent-bar {
+          height: 5px;
           width: 100%;
-          height: 6px;
-
-          background:
-            linear-gradient(
-              90deg,
-              #2563eb,
-              #7c3aed,
-              #9333ea
-            );
+          background-color: #183f39;
         }
 
-
-        .mentor-card-content {
-          width: 100%;
-          padding: 40px;
+        .sp-reg-body {
+          padding: 36px 38px;
         }
 
-
-        /* HEADER */
-
-        .form-main-header {
-          margin-bottom: 30px;
+        .sp-reg-intro {
+          padding-bottom: 20px;
+          margin-bottom: 26px;
+          border-bottom: 1px solid #eeece6;
         }
 
-
-        .form-main-header h2 {
-          margin: 0;
-
-          color: #0f172a;
-
-          font-size: 25px;
-
-          font-weight: 800;
-
-          line-height: 1.3;
+        .sp-reg-intro h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.45rem;
+          color: #1c2523;
+          margin-bottom: 4px;
         }
 
-
-        .form-main-header p {
-          margin: 7px 0 0;
-
-          color: #64748b;
-
-          font-size: 14px;
-
-          line-height: 1.5;
+        .sp-reg-intro p {
+          font-size: 0.9rem;
+          color: #5c6e69;
         }
 
-
-        /* ERROR */
-
-        .form-error {
-          width: 100%;
-
-          display: flex;
-
-          align-items: flex-start;
-
-          gap: 12px;
-
-          margin-bottom: 25px;
-
-          padding: 15px;
-
-          border-radius: 13px;
-
-          background: #fef2f2;
-
+        .sp-reg-error {
+          padding: 12px 15px;
+          margin-bottom: 22px;
+          border-radius: 10px;
+          background-color: #fef2f2;
           border: 1px solid #fecaca;
-
           color: #b91c1c;
+          font-size: 0.9rem;
+          font-weight: 500;
         }
 
-
-        .form-error p {
-          margin: 0;
-
-          font-size: 14px;
-
-          line-height: 1.5;
-
-          word-break: break-word;
+        /* FORM BLOCKS */
+        .sp-form-block {
+          padding-bottom: 26px;
+          margin-bottom: 26px;
+          border-bottom: 1px solid #f1efe9;
         }
 
-
-        /* FORM */
-
-        .mentor-form {
-          width: 100%;
-          max-width: 100%;
+        .sp-form-block.last {
+          border-bottom: none;
+          margin-bottom: 20px;
+          padding-bottom: 4px;
         }
 
-
-        .form-section {
-          width: 100%;
-          margin-bottom: 35px;
-        }
-
-
-        .form-section-header {
+        .sp-block-head {
           display: flex;
-
           align-items: center;
-
           gap: 12px;
-
           margin-bottom: 18px;
         }
 
-
-        .section-icon {
-          width: 42px;
-          height: 42px;
-
-          flex-shrink: 0;
-
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          border-radius: 12px;
-
-          font-size: 20px;
-        }
-
-
-        .section-icon.blue {
-          background: #dbeafe;
-        }
-
-
-        .section-icon.violet {
-          background: #ede9fe;
-        }
-
-
-        .section-icon.green {
-          background: #dcfce7;
-        }
-
-
-        .section-icon.yellow {
-          background: #fef3c7;
-        }
-
-
-        .form-section-header h3 {
-          margin: 0;
-
-          color: #1e293b;
-
-          font-size: 18px;
-
-          font-weight: 800;
-
-          line-height: 1.3;
-        }
-
-
-        .form-section-header p {
-          margin: 3px 0 0;
-
-          color: #94a3b8;
-
-          font-size: 12px;
-
-          line-height: 1.4;
-        }
-
-
-        /* GRID */
-
-        .form-grid {
-          width: 100%;
-
-          display: grid;
-
-          grid-template-columns:
-            repeat(
-              2,
-              minmax(0, 1fr)
-            );
-
-          gap: 20px;
-        }
-
-
-        /* FIELD */
-
-        .form-field {
-          width: 100%;
-          min-width: 0;
-        }
-
-
-        .form-label {
-          display: block;
-
-          margin-bottom: 8px;
-
-          color: #334155;
-
-          font-size: 14px;
-
+        .sp-block-num {
+          width: 32px;
+          height: 32px;
+          min-width: 32px;
+          border-radius: 8px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.8rem;
           font-weight: 700;
-        }
-
-
-        /* INPUT */
-
-        .form-input {
-          display: block;
-
-          width: 100%;
-          max-width: 100%;
-          min-width: 0;
-
-          padding: 14px 15px;
-
-          border: 1px solid #cbd5e1;
-
-          border-radius: 13px;
-
-          background: #f8fafc;
-
-          color: #0f172a;
-
-          font-family: inherit;
-
-          font-size: 15px;
-
-          line-height: 1.5;
-
-          outline: none;
-
-          box-sizing: border-box;
-
-          transition: 0.2s ease;
-        }
-
-
-        .form-input::placeholder {
-          color: #94a3b8;
-        }
-
-
-        .form-input:focus {
-          background: #ffffff;
-
-          border-color: #6366f1;
-
-          box-shadow:
-            0 0 0 4px
-            rgba(99,102,241,0.10);
-        }
-
-
-        .textarea {
-          resize: vertical;
-          min-height: 130px;
-        }
-
-
-        /* REVIEW */
-
-        .review-box {
-          width: 100%;
-
           display: flex;
-
-          align-items: flex-start;
-
-          gap: 12px;
-
-          padding: 18px;
-
-          margin-bottom: 25px;
-
-          border-radius: 15px;
-
-          background: #eff6ff;
-
-          border: 1px solid #dbeafe;
-        }
-
-
-        .review-icon {
-          flex-shrink: 0;
-          font-size: 21px;
-        }
-
-
-        .review-box h4 {
-          margin: 0 0 5px;
-
-          color: #1e3a8a;
-
-          font-size: 14px;
-
-          font-weight: 800;
-        }
-
-
-        .review-box p {
-          margin: 0;
-
-          color: #475569;
-
-          font-size: 13px;
-
-          line-height: 1.6;
-
-          word-break: normal;
-        }
-
-
-        /* SUBMIT */
-
-        .submit-button {
-          display: block;
-
-          width: 100%;
-          max-width: 100%;
-
-          padding: 15px 20px;
-
-          border: none;
-
-          border-radius: 14px;
-
-          background:
-            linear-gradient(
-              90deg,
-              #2563eb,
-              #7c3aed
-            );
-
-          color: #ffffff;
-
-          font-family: inherit;
-
-          font-size: 15px;
-
-          font-weight: 800;
-
-          cursor: pointer;
-
-          box-shadow:
-            0 10px 25px
-            rgba(37,99,235,0.20);
-
-          transition: 0.25s ease;
-        }
-
-
-        .submit-button:hover {
-          transform: translateY(-2px);
-
-          box-shadow:
-            0 15px 30px
-            rgba(37,99,235,0.25);
-        }
-
-
-        .submit-button:disabled {
-          opacity: 0.6;
-
-          cursor: not-allowed;
-
-          transform: none;
-        }
-
-
-        /* LOADING */
-
-        .loading-content {
-          display: flex;
-
           align-items: center;
-
           justify-content: center;
+        }
 
+        .sp-block-head h3 {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #1c2523;
+          margin-bottom: 2px;
+        }
+
+        .sp-block-head small {
+          display: block;
+          font-size: 0.82rem;
+          color: #5c6e69;
+        }
+
+        .sp-grid-2 {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+        }
+
+        .sp-field {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .sp-label {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #1c2523;
+        }
+
+        .sp-req {
+          color: #b91c1c;
+          margin-left: 3px;
+        }
+
+        .sp-input {
+          width: 100%;
+          padding: 12px 14px;
+          border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #faf9f6;
+          color: #1c2523;
+          font-size: 0.94rem;
+          outline: none;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .sp-input:focus {
+          border-color: #183f39;
+          background-color: #ffffff;
+          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-textarea {
+          resize: vertical;
+          min-height: 110px;
+          line-height: 1.6;
+        }
+
+        .sp-pass-wrap {
+          display: flex;
+          align-items: center;
+          border: 1px solid #cbd5cf;
+          border-radius: 10px;
+          background-color: #faf9f6;
+        }
+
+        .sp-pass-wrap:focus-within {
+          border-color: #183f39;
+          background-color: #ffffff;
+          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-pass-input {
+          border: none;
+          background: transparent;
+          box-shadow: none !important;
+        }
+
+        .sp-pass-toggle {
+          border: none;
+          background: transparent;
+          color: #183f39;
+          font-size: 0.82rem;
+          font-weight: 600;
+          padding: 8px 14px;
+          cursor: pointer;
+        }
+
+        /* REVIEW NOTICE */
+        .sp-review-notice {
+          padding: 16px 18px;
+          border-radius: 12px;
+          background-color: #f3f1ec;
+          border: 1px solid #e3e0d8;
+          margin-bottom: 24px;
+        }
+
+        .sp-review-notice strong {
+          display: block;
+          font-size: 0.88rem;
+          color: #183f39;
+          margin-bottom: 4px;
+        }
+
+        .sp-review-notice p {
+          font-size: 0.86rem;
+          line-height: 1.55;
+          color: #4e5d59;
+        }
+
+        /* ACTIONS */
+        .sp-form-actions {
+          display: flex;
+          flex-direction: column;
           gap: 10px;
         }
 
-
-        .spinner {
-          width: 19px;
-          height: 19px;
-
-          border: 2px solid
-            rgba(255,255,255,0.5);
-
-          border-top-color: #ffffff;
-
-          border-radius: 50%;
-
-          animation:
-            spin 0.8s linear infinite;
-        }
-
-
-        @keyframes spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-
-        /* BACK */
-
-        .back-button {
-          display: block;
-
+        .sp-btn-submit {
           width: 100%;
-
-          margin-top: 12px;
-
-          padding: 13px 20px;
-
-          border: 1px solid #e2e8f0;
-
-          border-radius: 12px;
-
-          background: #ffffff;
-
-          color: #64748b;
-
-          font-family: inherit;
-
-          font-size: 14px;
-
-          font-weight: 700;
-
+          padding: 14px 20px;
+          border-radius: 10px;
+          border: none;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.96rem;
+          font-weight: 600;
           cursor: pointer;
-
-          transition: 0.2s ease;
+          transition: background-color 0.2s ease;
         }
 
-
-        .back-button:hover {
-          background: #f8fafc;
+        .sp-btn-submit:hover:not(:disabled) {
+          background-color: #24574f;
         }
 
+        .sp-btn-submit:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+
+        .sp-btn-back {
+          width: 100%;
+          padding: 12px 20px;
+          border-radius: 10px;
+          border: 1px solid #d5ddd8;
+          background-color: #ffffff;
+          color: #4e5d59;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .sp-btn-back:hover {
+          background-color: #f4f7f5;
+          color: #183f39;
+        }
 
         /* TRUST */
-
-        .trust-section {
+        .sp-reg-trust {
+          margin-top: 20px;
           display: flex;
-
-          align-items: center;
-
           justify-content: center;
-
           flex-wrap: wrap;
-
           gap: 18px;
-
-          margin-top: 22px;
-
-          color: #94a3b8;
-
-          font-size: 12px;
-
-          font-weight: 600;
-
-          text-align: center;
+          font-size: 0.82rem;
+          font-weight: 500;
+          color: #5c6e69;
         }
 
-
-        /* TABLET */
-
-        @media (max-width: 768px) {
-
-          .mentor-page {
-            padding:
-              30px 15px 50px;
+        /* RESPONSIVE */
+        @media (max-width: 720px) {
+          .sp-reg-body {
+            padding: 24px 20px;
           }
 
-
-          .mentor-card-content {
-            padding:
-              28px 22px;
-          }
-
-
-          .form-grid {
+          .sp-grid-2 {
             grid-template-columns: 1fr;
-            gap: 17px;
           }
-
-
-          .mentor-title {
-            font-size: 34px;
-          }
-
         }
-
-
-        /* MOBILE */
-
-        @media (max-width: 480px) {
-
-          .mentor-page {
-            padding:
-              25px 10px 40px;
-          }
-
-
-          .mentor-header {
-            margin-bottom: 25px;
-          }
-
-
-          .mentor-icon {
-            width: 62px;
-            height: 62px;
-
-            font-size: 30px;
-
-            border-radius: 17px;
-          }
-
-
-          .mentor-title {
-            width: 100%;
-
-            font-size: 29px;
-
-            line-height: 1.18;
-
-            letter-spacing: -0.5px;
-
-            word-break: keep-all;
-
-            overflow-wrap: normal;
-          }
-
-
-          .mentor-description {
-            font-size: 14px;
-
-            line-height: 1.6;
-          }
-
-
-          .mentor-card {
-            border-radius: 19px;
-          }
-
-
-          .mentor-card-content {
-            padding:
-              22px 14px;
-          }
-
-
-          .form-main-header h2 {
-            font-size: 21px;
-          }
-
-
-          .form-main-header p {
-            font-size: 13px;
-          }
-
-
-          .form-section-header {
-            gap: 9px;
-          }
-
-
-          .section-icon {
-            width: 39px;
-            height: 39px;
-
-            font-size: 18px;
-          }
-
-
-          .form-section-header h3 {
-            font-size: 16px;
-          }
-
-
-          .form-section-header p {
-            font-size: 11px;
-          }
-
-
-          .form-input {
-            padding:
-              13px 12px;
-
-            font-size: 16px;
-          }
-
-
-          .review-box {
-            padding: 14px;
-            gap: 9px;
-          }
-
-
-          .review-box p {
-            font-size: 12px;
-            line-height: 1.55;
-          }
-
-
-          .submit-button {
-            padding:
-              15px 12px;
-
-            font-size: 14px;
-          }
-
-
-          .trust-section {
-            gap: 9px;
-            font-size: 10px;
-          }
-
-        }
-
-
-        /* VERY SMALL PHONE */
-
-        @media (max-width: 360px) {
-
-          .mentor-page {
-            padding:
-              20px 7px 35px;
-          }
-
-
-          .mentor-card-content {
-            padding:
-              20px 11px;
-          }
-
-
-          .mentor-title {
-            font-size: 26px;
-          }
-
-
-          .mentor-description {
-            font-size: 13px;
-          }
-
-
-          .form-main-header h2 {
-            font-size: 19px;
-          }
-
-
-          .form-input {
-            font-size: 16px;
-          }
-
-
-          .submit-button {
-            font-size: 13px;
-          }
-
-        }
-
       `}</style>
-
     </div>
   );
 }
 
-
-/* =====================================================
-   FORM FIELD
-===================================================== */
-
-function FormField({
-  label,
-  required,
-  children,
-}) {
+function FormField({ label, required, children }) {
   return (
-    <div className="form-field">
-
-      <label className="form-label">
-
+    <div className="sp-field">
+      <label className="sp-label">
         {label}
-
-        {required && (
-          <span
-            style={{
-              color: "#ef4444",
-              marginLeft: "4px",
-            }}
-          >
-            *
-          </span>
-        )}
-
+        {required && <span className="sp-req">*</span>}
       </label>
-
       {children}
-
     </div>
   );
 }

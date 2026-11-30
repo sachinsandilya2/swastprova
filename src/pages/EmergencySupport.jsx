@@ -1,696 +1,662 @@
-
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
-const EmergencySupport = () => {
-  const emergencyNumbers = [
-    {
-      title: "Emergency Services",
-      number: "112",
-      description:
-        "For immediate danger, serious emergency, or urgent assistance.",
-      icon: "🚨",
-      link: "tel:112",
-    },
-    {
-      title: "Tele-MANAS",
-      number: "14416",
-      description:
-        "Mental health support and professional assistance in India.",
-      icon: "🧠",
-      link: "tel:14416",
-    },
-    {
-      title: "Ambulance",
-      number: "108",
-      description:
-        "For urgent medical emergencies and ambulance assistance.",
-      icon: "🚑",
-      link: "tel:108",
-    },
-  ];
+const EMERGENCY_NUMBERS = [
+  {
+    id: "national-emergency",
+    number: "112",
+    tag: "24/7 NATIONAL EMERGENCY",
+    title: "Emergency Police, Fire & Rescue",
+    description:
+      "For immediate physical danger, assault, harassment, or urgent police intervention anywhere in India.",
+    tel: "tel:112",
+    details:
+      "Single pan-India emergency response number connecting you directly to local police, fire, and emergency dispatchers. Works even without mobile balance.",
+  },
+  {
+    id: "tele-manas",
+    number: "14416",
+    tag: "24/7 MENTAL HEALTH HELPLINE",
+    title: "Tele-MANAS (Govt. of India)",
+    description:
+      "Free, confidential 24/7 mental health counselling and crisis support in multiple Indian languages.",
+    tel: "tel:14416",
+    details:
+      "Operated by the Ministry of Health & Family Welfare. Connects you with trained mental health counsellors and clinical psychologists across India.",
+  },
+  {
+    id: "ambulance",
+    number: "108",
+    tag: "URGENT MEDICAL",
+    title: "Emergency Ambulance & Medical Aid",
+    description:
+      "For urgent medical emergencies, physical injury, or immediate hospital transport.",
+    tel: "tel:108",
+    details:
+      "24/7 toll-free medical emergency ambulance service available across Indian states.",
+  },
+];
 
-  const calmingSteps = [
-    {
-      icon: "🌬️",
-      title: "Slow breathing",
-      text: "Take a slow breath in, hold briefly, and breathe out gently.",
-    },
-    {
-      icon: "💧",
-      title: "Move to a safe place",
-      text: "If possible, stay somewhere calm and around people you trust.",
-    },
-    {
-      icon: "📞",
-      title: "Contact someone",
-      text: "Call a trusted friend, family member, mentor, or professional.",
-    },
-    {
-      icon: "🧘",
-      title: "Ground yourself",
-      text: "Focus on your surroundings and remind yourself that you are not alone.",
-    },
-  ];
+const GROUNDING_STEPS = [
+  {
+    step: "01",
+    title: "Slow your breathing",
+    text: "Inhale slowly through your nose for 4 seconds, hold for 4 seconds, and exhale gently for 6 seconds.",
+  },
+  {
+    step: "02",
+    title: "Move to a safe, lit space",
+    text: "Step away from immediate triggers and stay somewhere calm or around people you trust.",
+  },
+  {
+    step: "03",
+    title: "Call someone right now",
+    text: "Reach out to a trusted friend, family member, mentor, or call Tele-MANAS (14416).",
+  },
+  {
+    step: "04",
+    title: "Anchor to the present",
+    text: "Place both feet flat on the floor, notice 3 things you can see around you, and remind yourself this moment will pass.",
+  },
+];
+
+const EmergencySupport = () => {
+  const [expandedId, setExpandedId] = useState(null);
 
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-
-        <div style={styles.header}>
-          <Link to="/" style={styles.backButton}>
-            ← Back
+    <div className="sp-em-page">
+      <div className="sp-container">
+        {/* ================= HEADER ================= */}
+        <header className="sp-em-header">
+          <Link to="/" className="sp-back-link">
+            ← Back to Home
           </Link>
 
-          <div style={styles.headerIcon}>🛟</div>
-
-          <h1 style={styles.title}>
-            Emergency & Crisis Support
-          </h1>
-
-          <p style={styles.subtitle}>
-            You don't have to face a difficult moment alone.
-            SWASTPROVA can help you reach immediate support.
+          <span className="sp-em-pill">IMMEDIATE CRISIS &amp; SAFETY HELP</span>
+          <h1>Emergency &amp; Crisis Support</h1>
+          <p>
+            You do not have to carry an overwhelming moment alone. Use the
+            verified 24/7 helplines below to reach immediate human support.
           </p>
-        </div>
+        </header>
 
-        <div style={styles.alertBox}>
-          <div style={styles.alertIcon}>🚨</div>
-
+        {/* ================= IMMEDIATE DANGER BANNER ================= */}
+        <section className="sp-danger-banner" role="alert">
           <div>
-            <h2 style={styles.alertTitle}>
-              If you are in immediate danger
-            </h2>
-
-            <p style={styles.alertText}>
-              Please contact emergency services or go to
-              the nearest hospital/emergency department.
-              Do not rely only on an AI system during an
-              emergency.
+            <h2>If you are in immediate physical danger</h2>
+            <p>
+              Please call emergency services (112) or go to the nearest
+              hospital emergency department right away. Do not rely solely on an
+              AI system during an urgent crisis.
             </p>
-
-            <a
-              href="tel:112"
-              style={styles.primaryCall}
-            >
-              📞 Call Emergency Services — 112
-            </a>
           </div>
-        </div>
 
-        <section style={styles.section}>
-          <h2 style={styles.sectionHeading}>
-            Immediate Support
-          </h2>
+          <a href="tel:112" className="sp-call-112-btn">
+            Call 112 Now →
+          </a>
+        </section>
 
-          <p style={styles.sectionSubtitle}>
-            Choose the type of support you need right now.
-          </p>
+        {/* ================= LINE-BY-LINE HELPLINE DIRECTORY ================= */}
+        <section className="sp-em-section">
+          <div className="sp-sec-head">
+            <span className="sp-kicker">VERIFIED 24/7 HELPLINES (INDIA)</span>
+            <h2>Immediate Support Lines</h2>
+            <p>
+              Tap any call button to dial immediately, or click{" "}
+              <strong>See more +</strong> for service details.
+            </p>
+          </div>
 
-          <div style={styles.contactGrid}>
-            {emergencyNumbers.map((item, index) => (
-              <a
-                href={item.link}
-                key={index}
-                style={styles.contactCard}
-              >
-                <div style={styles.contactIcon}>
-                  {item.icon}
-                </div>
+          <div className="sp-helpline-list">
+            {EMERGENCY_NUMBERS.map((item) => {
+              const isOpen = expandedId === item.id;
 
-                <div style={styles.contactContent}>
-                  <h3 style={styles.contactTitle}>
-                    {item.title}
-                  </h3>
+              return (
+                <article
+                  key={item.id}
+                  className={`sp-helpline-row ${isOpen ? "open" : ""}`}
+                >
+                  <div className="sp-hl-main">
+                    <div className="sp-hl-info">
+                      <div className="sp-hl-meta">
+                        <span className="sp-hl-num-badge">{item.number}</span>
+                        <span className="sp-hl-tag">{item.tag}</span>
+                      </div>
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                    </div>
 
-                  <div style={styles.number}>
-                    {item.number}
+                    <div className="sp-hl-actions">
+                      <a href={item.tel} className="sp-btn-call">
+                        Call {item.number} →
+                      </a>
+
+                      <button
+                        type="button"
+                        className="sp-btn-seemore"
+                        onClick={() =>
+                          setExpandedId((prev) =>
+                            prev === item.id ? null : item.id
+                          )
+                        }
+                        aria-expanded={isOpen}
+                      >
+                        {isOpen ? "Show less −" : "See more +"}
+                      </button>
+                    </div>
                   </div>
 
-                  <p style={styles.contactDescription}>
-                    {item.description}
-                  </p>
-
-                  <span style={styles.callButton}>
-                    Call Now →
-                  </span>
-                </div>
-              </a>
-            ))}
+                  {isOpen && (
+                    <div className="sp-hl-drawer">
+                      <p>{item.details}</p>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
           </div>
         </section>
 
-        <section style={styles.crisisBox}>
-          <div style={styles.crisisIcon}>
-            ❤️
-          </div>
-
+        {/* ================= EMOTIONAL CRISIS CALLOUT ================= */}
+        <section className="sp-crisis-card">
           <div>
-            <h2 style={styles.crisisTitle}>
-              Having thoughts of giving up?
-            </h2>
-
-            <p style={styles.crisisText}>
-              Please do not stay alone with these feelings.
-              Reach out to someone you trust and seek
-              professional help immediately.
+            <span className="sp-kicker alert">EMOTIONAL DISTRESS</span>
+            <h2>Having thoughts of giving up or harming yourself?</h2>
+            <p>
+              Please do not stay alone with these thoughts. Trained counsellors
+              at Tele-MANAS are available 24/7 to listen without judgment.
             </p>
+          </div>
 
-            <div style={styles.crisisActions}>
-              <a
-                href="tel:14416"
-                style={styles.supportButton}
-              >
-                🧠 Talk to Mental Health Support
-              </a>
-
-              <a
-                href="tel:112"
-                style={styles.emergencyButton}
-              >
-                🚨 Emergency Help
-              </a>
-            </div>
+          <div className="sp-crisis-btns">
+            <a href="tel:14416" className="sp-btn-primary">
+              Call Tele-MANAS (14416) →
+            </a>
+            <a href="tel:112" className="sp-btn-danger">
+              Emergency Help (112)
+            </a>
           </div>
         </section>
 
-        <section style={styles.section}>
-          <h2 style={styles.sectionHeading}>
-            What You Can Do Right Now
-          </h2>
+        {/* ================= GROUNDING STEPS ================= */}
+        <section className="sp-em-section">
+          <div className="sp-sec-head">
+            <span className="sp-kicker">IMMEDIATE GROUNDING</span>
+            <h2>What You Can Do Right Now</h2>
+            <p>
+              If you are physically safe but feeling overwhelmed, try these four
+              grounding steps while waiting to speak with someone.
+            </p>
+          </div>
 
-          <p style={styles.sectionSubtitle}>
-            If you are overwhelmed but are currently safe,
-            try these simple steps while reaching out for
-            support.
-          </p>
-
-          <div style={styles.stepsGrid}>
-            {calmingSteps.map((step, index) => (
-              <div
-                key={index}
-                style={styles.stepCard}
-              >
-                <div style={styles.stepIcon}>
-                  {step.icon}
+          <div className="sp-steps-list">
+            {GROUNDING_STEPS.map((step) => (
+              <div key={step.step} className="sp-step-row">
+                <span className="sp-step-num">{step.step}</span>
+                <div>
+                  <h3>{step.title}</h3>
+                  <p>{step.text}</p>
                 </div>
-
-                <h3 style={styles.stepTitle}>
-                  {step.title}
-                </h3>
-
-                <p style={styles.stepText}>
-                  {step.text}
-                </p>
               </div>
             ))}
           </div>
         </section>
 
-        <section style={styles.humanBox}>
-          <div style={styles.humanIcon}>
-            👨‍⚕️
-          </div>
+        {/* ================= HUMAN SUPPORT & ASSESSMENT ================= */}
+        <section className="sp-em-section">
+          <div className="sp-support-row">
+            <div>
+              <span className="sp-kicker">PROFESSIONAL &amp; PEER CARE</span>
+              <h2>Connect with a Human Professional</h2>
+              <p>
+                AI tools can highlight distress indicators, but qualified human
+                professionals should guide important health and safety decisions.
+              </p>
+            </div>
 
-          <div style={styles.humanContent}>
-            <h2 style={styles.humanTitle}>
-              Connect with a Human Professional
-            </h2>
-
-            <p style={styles.humanText}>
-              AI can help identify possible distress
-              indicators, but a qualified human professional
-              should make important health and safety
-              decisions.
-            </p>
-
-            <div style={styles.humanActions}>
-              <Link
-                to="/doctor"
-                style={styles.doctorButton}
-              >
-                👨‍⚕️ Find Professional
+            <div className="sp-support-links">
+              <Link to="/psychologists" className="sp-btn-primary">
+                Find Psychologists →
               </Link>
-
-              <Link
-                to="/mentor"
-                style={styles.mentorButton}
-              >
-                🤝 Connect with Mentor
+              <Link to="/mentors" className="sp-btn-secondary">
+                Connect with Mentor
+              </Link>
+              <Link to="/assessment" className="sp-btn-secondary">
+                Self-Reflection Check-In
               </Link>
             </div>
           </div>
         </section>
 
-        <section style={styles.assessmentBox}>
-          <div>
-            <h2 style={styles.assessmentTitle}>
-              Want to understand your current situation?
-            </h2>
-
-            <p style={styles.assessmentText}>
-              You can take the SWASTPROVA AI-assisted
-              assessment to identify possible distress
-              indicators and receive support recommendations.
-            </p>
-          </div>
-
-          <Link
-            to="/assessment"
-            style={styles.assessmentButton}
-          >
-            Start Assessment →
-          </Link>
-        </section>
-
-        <div style={styles.disclaimer}>
-          <strong>Important:</strong> SWASTPROVA is a
-          technology-based support platform. Its AI
-          assessment is a screening aid and is not a
-          medical diagnosis. In an emergency, contact
-          appropriate emergency services or a qualified
-          healthcare professional.
-        </div>
-
-        <div style={styles.footer}>
-          <span>
-            SWASTPROVA
-          </span>
-
-          <span>
-            •
-          </span>
-
-          <span>
-            Support. Connect. Recover.
-          </span>
-        </div>
-
+        {/* ================= DISCLAIMER ================= */}
+        <footer className="sp-em-disclaimer">
+          <strong>Important Notice:</strong> Swastprova is a supportive
+          well-being platform and does not replace emergency medical services or
+          clinical psychiatric care. In an emergency, call 112 or visit your
+          nearest hospital immediately.
+        </footer>
       </div>
+
+      <style>{`
+        .sp-em-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          color: #1c2523;
+          padding: 40px 20px 72px;
+        }
+
+        .sp-container {
+          max-width: 1040px;
+          margin: 0 auto;
+        }
+
+        /* HEADER */
+        .sp-em-header {
+          margin-bottom: 28px;
+        }
+
+        .sp-back-link {
+          display: inline-block;
+          margin-bottom: 18px;
+          padding: 8px 14px;
+          border-radius: 9px;
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          color: #183f39;
+          font-size: 0.88rem;
+          font-weight: 600;
+          text-decoration: none;
+        }
+
+        .sp-back-link:hover {
+          border-color: #183f39;
+        }
+
+        .sp-em-pill {
+          display: block;
+          width: fit-content;
+          padding: 5px 13px;
+          border-radius: 999px;
+          background-color: #fee2e2;
+          color: #991b1b;
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          margin-bottom: 12px;
+        }
+
+        .sp-em-header h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(2rem, 4.2vw, 3rem);
+          line-height: 1.15;
+          margin-bottom: 10px;
+        }
+
+        .sp-em-header p {
+          max-width: 650px;
+          font-size: 1rem;
+          line-height: 1.65;
+          color: #4e5d59;
+        }
+
+        /* BUTTONS & LINKS */
+        .sp-btn-primary,
+        .sp-btn-secondary,
+        .sp-btn-danger,
+        .sp-btn-call,
+        .sp-call-112-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 12px 20px;
+          border-radius: 10px;
+          font-size: 0.92rem;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sp-btn-primary {
+          background-color: #183f39;
+          color: #ffffff;
+          border: 1.5px solid #183f39;
+        }
+
+        .sp-btn-secondary {
+          background-color: #ffffff;
+          color: #183f39;
+          border: 1px solid #cbd5cf;
+        }
+
+        .sp-btn-secondary:hover {
+          border-color: #183f39;
+          background-color: #f4f7f5;
+        }
+
+        .sp-btn-danger,
+        .sp-btn-call {
+          background-color: #b91c1c;
+          color: #ffffff;
+          border: none;
+        }
+
+        .sp-btn-danger:hover,
+        .sp-btn-call:hover {
+          background-color: #991b1b;
+        }
+
+        .sp-call-112-btn {
+          background-color: #ffffff;
+          color: #991b1b;
+          font-weight: 700;
+        }
+
+        .sp-btn-seemore {
+          padding: 11px 16px;
+          border-radius: 10px;
+          border: 1px solid #d5ddd8;
+          background-color: #faf9f6;
+          color: #183f39;
+          font-size: 0.88rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        /* DANGER BANNER */
+        .sp-danger-banner {
+          background-color: #991b1b;
+          color: #ffffff;
+          border-radius: 16px;
+          padding: 26px 28px;
+          margin-bottom: 36px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+        }
+
+        .sp-danger-banner h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.4rem;
+          color: #ffffff;
+          margin-bottom: 6px;
+        }
+
+        .sp-danger-banner p {
+          font-size: 0.94rem;
+          line-height: 1.6;
+          color: #fee2e2;
+          max-width: 640px;
+        }
+
+        /* SECTIONS */
+        .sp-em-section {
+          margin-top: 36px;
+        }
+
+        .sp-sec-head {
+          margin-bottom: 20px;
+        }
+
+        .sp-kicker {
+          display: block;
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #183f39;
+          margin-bottom: 6px;
+        }
+
+        .sp-kicker.alert {
+          color: #b91c1c;
+        }
+
+        .sp-sec-head h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.6rem;
+          margin-bottom: 6px;
+        }
+
+        .sp-sec-head p {
+          font-size: 0.95rem;
+          color: #4e5d59;
+        }
+
+        /* HELPLINES LIST */
+        .sp-helpline-list {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+
+        .sp-helpline-row {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          padding: 22px 26px;
+        }
+
+        .sp-helpline-row:hover,
+        .sp-helpline-row.open {
+          border-color: #183f39;
+        }
+
+        .sp-hl-main {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+        }
+
+        .sp-hl-meta {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 8px;
+        }
+
+        .sp-hl-num-badge {
+          padding: 4px 11px;
+          border-radius: 7px;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.92rem;
+          font-weight: 700;
+        }
+
+        .sp-hl-tag {
+          font-size: 0.74rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          color: #5c6e69;
+        }
+
+        .sp-hl-info h3 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.28rem;
+          margin-bottom: 5px;
+        }
+
+        .sp-hl-info p {
+          font-size: 0.94rem;
+          line-height: 1.6;
+          color: #4e5d59;
+        }
+
+        .sp-hl-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+
+        .sp-hl-drawer {
+          margin-top: 16px;
+          padding: 14px 16px;
+          border-radius: 10px;
+          background-color: #faf9f6;
+          border: 1px solid #eae7df;
+          font-size: 0.9rem;
+          line-height: 1.6;
+          color: #364542;
+        }
+
+        /* CRISIS CARD */
+        .sp-crisis-card {
+          margin-top: 32px;
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          border-radius: 16px;
+          padding: 26px 28px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+        }
+
+        .sp-crisis-card h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.35rem;
+          color: #991b1b;
+          margin-bottom: 6px;
+        }
+
+        .sp-crisis-card p {
+          font-size: 0.94rem;
+          line-height: 1.6;
+          color: #7f1d1d;
+          max-width: 580px;
+        }
+
+        .sp-crisis-btns {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        /* GROUNDING STEPS */
+        .sp-steps-list {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          overflow: hidden;
+        }
+
+        .sp-step-row {
+          display: flex;
+          align-items: flex-start;
+          gap: 16px;
+          padding: 20px 24px;
+          border-bottom: 1px solid #eeece6;
+        }
+
+        .sp-step-row:last-child {
+          border-bottom: none;
+        }
+
+        .sp-step-num {
+          width: 34px;
+          height: 34px;
+          min-width: 34px;
+          border-radius: 8px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.82rem;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .sp-step-row h3 {
+          font-size: 1.04rem;
+          margin-bottom: 4px;
+        }
+
+        .sp-step-row p {
+          font-size: 0.92rem;
+          line-height: 1.6;
+          color: #4e5d59;
+        }
+
+        /* HUMAN SUPPORT ROW */
+        .sp-support-row {
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 16px;
+          padding: 26px 28px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+        }
+
+        .sp-support-row h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.35rem;
+          margin-bottom: 6px;
+        }
+
+        .sp-support-row p {
+          font-size: 0.94rem;
+          line-height: 1.6;
+          color: #4e5d59;
+          max-width: 540px;
+        }
+
+        .sp-support-links {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        /* DISCLAIMER */
+        .sp-em-disclaimer {
+          margin-top: 32px;
+          padding: 16px 20px;
+          border-radius: 12px;
+          background-color: #f3f1ec;
+          border: 1px solid #e3e0d8;
+          font-size: 0.86rem;
+          line-height: 1.6;
+          color: #4e5d59;
+        }
+
+        @media (max-width: 860px) {
+          .sp-danger-banner,
+          .sp-hl-main,
+          .sp-crisis-card,
+          .sp-support-row {
+            flex-direction: column;
+            align-items: flex-start;
+          }
+        }
+
+        @media (max-width: 600px) {
+          .sp-danger-banner,
+          .sp-helpline-row,
+          .sp-crisis-card,
+          .sp-support-row {
+            padding: 20px 18px;
+          }
+
+          .sp-call-112-btn,
+          .sp-crisis-btns a,
+          .sp-support-links a {
+            width: 100%;
+          }
+
+          .sp-hl-actions {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            width: 100%;
+          }
+        }
+      `}</style>
     </div>
   );
-};
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    padding: "30px 18px 50px",
-    background:
-      "linear-gradient(135deg, #eff6ff, #faf5ff, #fdf2f8)",
-    boxSizing: "border-box",
-  },
-
-  container: {
-    width: "100%",
-    maxWidth: "1050px",
-    margin: "0 auto",
-  },
-
-  header: {
-    textAlign: "center",
-    marginBottom: "30px",
-    position: "relative",
-  },
-
-  backButton: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    textDecoration: "none",
-    color: "#334155",
-    fontWeight: "700",
-    fontSize: "14px",
-    padding: "9px 13px",
-    background: "#ffffff",
-    borderRadius: "10px",
-    boxShadow: "0 5px 20px rgba(15,23,42,0.08)",
-  },
-
-  headerIcon: {
-    width: "78px",
-    height: "78px",
-    margin: "0 auto 16px",
-    borderRadius: "24px",
-    background:
-      "linear-gradient(135deg,#fee2e2,#fef3c7)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "38px",
-  },
-
-  title: {
-    margin: 0,
-    fontSize: "36px",
-    fontWeight: "900",
-    color: "#0f172a",
-  },
-
-  subtitle: {
-    maxWidth: "700px",
-    margin: "12px auto 0",
-    color: "#64748b",
-    lineHeight: "1.7",
-    fontSize: "15px",
-  },
-
-  alertBox: {
-    display: "flex",
-    gap: "18px",
-    alignItems: "flex-start",
-    padding: "24px",
-    background: "#fff1f2",
-    border: "1px solid #fecdd3",
-    borderRadius: "20px",
-    marginBottom: "32px",
-  },
-
-  alertIcon: {
-    fontSize: "35px",
-  },
-
-  alertTitle: {
-    margin: "0 0 7px",
-    color: "#9f1239",
-    fontSize: "21px",
-  },
-
-  alertText: {
-    margin: "0 0 16px",
-    color: "#881337",
-    lineHeight: "1.6",
-    fontSize: "14px",
-  },
-
-  primaryCall: {
-    display: "inline-block",
-    textDecoration: "none",
-    background: "#dc2626",
-    color: "#ffffff",
-    padding: "12px 17px",
-    borderRadius: "11px",
-    fontWeight: "800",
-    fontSize: "14px",
-  },
-
-  section: {
-    marginTop: "32px",
-  },
-
-  sectionHeading: {
-    margin: "0 0 6px",
-    fontSize: "25px",
-    color: "#0f172a",
-  },
-
-  sectionSubtitle: {
-    margin: "0 0 18px",
-    color: "#64748b",
-    lineHeight: "1.6",
-    fontSize: "14px",
-  },
-
-  contactGrid: {
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit, minmax(260px, 1fr))",
-    gap: "16px",
-  },
-
-  contactCard: {
-    display: "flex",
-    gap: "15px",
-    textDecoration: "none",
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    borderRadius: "18px",
-    padding: "20px",
-    boxShadow:
-      "0 10px 30px rgba(15,23,42,0.06)",
-  },
-
-  contactIcon: {
-    width: "50px",
-    height: "50px",
-    minWidth: "50px",
-    borderRadius: "14px",
-    background: "#f1f5f9",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "25px",
-  },
-
-  contactContent: {
-    flex: 1,
-  },
-
-  contactTitle: {
-    margin: "0 0 5px",
-    color: "#0f172a",
-    fontSize: "16px",
-  },
-
-  number: {
-    color: "#2563eb",
-    fontSize: "21px",
-    fontWeight: "900",
-    marginBottom: "6px",
-  },
-
-  contactDescription: {
-    margin: "0 0 12px",
-    color: "#64748b",
-    fontSize: "12px",
-    lineHeight: "1.5",
-  },
-
-  callButton: {
-    color: "#2563eb",
-    fontWeight: "800",
-    fontSize: "13px",
-  },
-
-  crisisBox: {
-    display: "flex",
-    gap: "18px",
-    alignItems: "flex-start",
-    marginTop: "32px",
-    padding: "24px",
-    background: "#ffffff",
-    border: "1px solid #fecaca",
-    borderRadius: "20px",
-    boxShadow:
-      "0 10px 30px rgba(15,23,42,0.06)",
-  },
-
-  crisisIcon: {
-    width: "52px",
-    height: "52px",
-    minWidth: "52px",
-    borderRadius: "15px",
-    background: "#fee2e2",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "25px",
-  },
-
-  crisisTitle: {
-    margin: "0 0 7px",
-    color: "#991b1b",
-    fontSize: "20px",
-  },
-
-  crisisText: {
-    margin: "0 0 15px",
-    color: "#475569",
-    lineHeight: "1.6",
-    fontSize: "14px",
-  },
-
-  crisisActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "10px",
-  },
-
-  supportButton: {
-    textDecoration: "none",
-    padding: "11px 15px",
-    borderRadius: "10px",
-    background: "#7c3aed",
-    color: "#ffffff",
-    fontWeight: "800",
-    fontSize: "13px",
-  },
-
-  emergencyButton: {
-    textDecoration: "none",
-    padding: "11px 15px",
-    borderRadius: "10px",
-    background: "#dc2626",
-    color: "#ffffff",
-    fontWeight: "800",
-    fontSize: "13px",
-  },
-
-  stepsGrid: {
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "15px",
-  },
-
-  stepCard: {
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    borderRadius: "17px",
-    padding: "20px",
-  },
-
-  stepIcon: {
-    fontSize: "28px",
-    marginBottom: "10px",
-  },
-
-  stepTitle: {
-    margin: "0 0 7px",
-    color: "#0f172a",
-    fontSize: "16px",
-  },
-
-  stepText: {
-    margin: 0,
-    color: "#64748b",
-    lineHeight: "1.6",
-    fontSize: "13px",
-  },
-
-  humanBox: {
-    display: "flex",
-    gap: "18px",
-    alignItems: "flex-start",
-    marginTop: "32px",
-    padding: "25px",
-    background:
-      "linear-gradient(135deg,#eff6ff,#f5f3ff)",
-    border: "1px solid #dbeafe",
-    borderRadius: "20px",
-  },
-
-  humanIcon: {
-    width: "55px",
-    height: "55px",
-    minWidth: "55px",
-    borderRadius: "16px",
-    background: "#ffffff",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "27px",
-  },
-
-  humanContent: {
-    flex: 1,
-  },
-
-  humanTitle: {
-    margin: "0 0 7px",
-    color: "#0f172a",
-    fontSize: "20px",
-  },
-
-  humanText: {
-    margin: "0 0 16px",
-    color: "#475569",
-    lineHeight: "1.6",
-    fontSize: "14px",
-  },
-
-  humanActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "10px",
-  },
-
-  doctorButton: {
-    textDecoration: "none",
-    padding: "11px 15px",
-    borderRadius: "10px",
-    background: "#2563eb",
-    color: "#ffffff",
-    fontWeight: "800",
-    fontSize: "13px",
-  },
-
-  mentorButton: {
-    textDecoration: "none",
-    padding: "11px 15px",
-    borderRadius: "10px",
-    background: "#7c3aed",
-    color: "#ffffff",
-    fontWeight: "800",
-    fontSize: "13px",
-  },
-
-  assessmentBox: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "20px",
-    marginTop: "32px",
-    padding: "25px",
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    borderRadius: "20px",
-  },
-
-  assessmentTitle: {
-    margin: "0 0 7px",
-    color: "#0f172a",
-    fontSize: "19px",
-  },
-
-  assessmentText: {
-    margin: 0,
-    color: "#64748b",
-    lineHeight: "1.6",
-    fontSize: "13px",
-    maxWidth: "650px",
-  },
-
-  assessmentButton: {
-    textDecoration: "none",
-    whiteSpace: "nowrap",
-    padding: "13px 18px",
-    borderRadius: "11px",
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    color: "#ffffff",
-    fontWeight: "800",
-    fontSize: "14px",
-  },
-
-  disclaimer: {
-    marginTop: "30px",
-    padding: "15px 17px",
-    background: "#fffbeb",
-    border: "1px solid #fde68a",
-    borderRadius: "13px",
-    color: "#92400e",
-    fontSize: "12px",
-    lineHeight: "1.6",
-  },
-
-  footer: {
-    display: "flex",
-    justifyContent: "center",
-    gap: "9px",
-    marginTop: "25px",
-    color: "#94a3b8",
-    fontSize: "12px",
-  },
 };
 
 export default EmergencySupport;

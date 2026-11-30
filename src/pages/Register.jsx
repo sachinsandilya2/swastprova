@@ -1,14 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  createUserWithEmailAndPassword,
-  updateProfile,
-} from "firebase/auth";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "../firebase";
 
 const API_URL =
-  import.meta.env.VITE_API_URL ||
-  "https://swastprova-2.onrender.com";
+  import.meta.env.VITE_API_URL || "https://swastprova-2.onrender.com";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -26,9 +22,6 @@ const Register = () => {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // ==========================================
-  // INPUT CHANGE
-  // ==========================================
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -41,9 +34,6 @@ const Register = () => {
     setMessage("");
   };
 
-  // ==========================================
-  // REGISTER
-  // ==========================================
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -55,9 +45,7 @@ const Register = () => {
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
 
-    // ==========================================
-    // VALIDATION
-    // ==========================================
+    // Validation
     if (!cleanName) {
       setError("Please enter your full name.");
       return;
@@ -79,7 +67,6 @@ const Register = () => {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
     if (!emailRegex.test(cleanEmail)) {
       setError("Please enter a valid email address.");
       return;
@@ -88,11 +75,7 @@ const Register = () => {
     try {
       setLoading(true);
 
-      // ==========================================
-      // 1. CREATE FIREBASE ACCOUNT
-      // ==========================================
-      console.log("🔥 Creating Firebase account...");
-
+      // 1. Create Firebase Account
       const userCredential = await createUserWithEmailAndPassword(
         auth,
         cleanEmail,
@@ -101,22 +84,12 @@ const Register = () => {
 
       const user = userCredential.user;
 
-      console.log("✅ Firebase account created:", user.uid);
-
-      // ==========================================
-      // 2. SAVE USER NAME IN FIREBASE
-      // ==========================================
+      // 2. Save User Name in Firebase Profile
       await updateProfile(user, {
         displayName: cleanName,
       });
 
-      console.log("✅ Firebase profile updated");
-
-      // ==========================================
-      // 3. SEND EXISTING BACKEND OTP
-      // ==========================================
-      console.log("📧 Sending verification OTP...");
-
+      // 3. Send Backend Verification OTP
       const response = await fetch(`${API_URL}/register/send-otp`, {
         method: "POST",
         headers: {
@@ -130,7 +103,6 @@ const Register = () => {
       });
 
       const responseText = await response.text();
-
       let data;
 
       try {
@@ -143,11 +115,7 @@ const Register = () => {
         throw new Error(data.message || "Unable to send OTP.");
       }
 
-      console.log("✅ OTP sent successfully");
-
-      // ==========================================
-      // 4. SAVE TEMPORARY REGISTRATION DATA
-      // ==========================================
+      // 4. Save Temporary Registration Data
       sessionStorage.setItem(
         "swastprovaRegistration",
         JSON.stringify({
@@ -158,26 +126,14 @@ const Register = () => {
         })
       );
 
-      sessionStorage.setItem(
-        "swastprovaOTPEmail",
-        cleanEmail
-      );
+      sessionStorage.setItem("swastprovaOTPEmail", cleanEmail);
+      sessionStorage.setItem("swastprovaFirebaseUid", user.uid);
 
-      sessionStorage.setItem(
-        "swastprovaFirebaseUid",
-        user.uid
-      );
-
-      // ==========================================
-      // 5. SUCCESS MESSAGE
-      // ==========================================
+      // 5. Success Feedback & Redirect to OTP Page
       setMessage(
         "Account created successfully. OTP has been sent to your email."
       );
 
-      // ==========================================
-      // 6. GO TO OTP PAGE
-      // ==========================================
       setTimeout(() => {
         navigate("/verify-otp", {
           state: {
@@ -187,30 +143,18 @@ const Register = () => {
         });
       }, 700);
     } catch (err) {
-      console.error("❌ REGISTER ERROR:", err);
+      console.error("REGISTER ERROR:", err);
 
-      // ==========================================
-      // FIREBASE ERROR HANDLING
-      // ==========================================
       if (err?.code === "auth/email-already-in-use") {
-        setError(
-          "This email is already registered. Please login instead."
-        );
+        setError("This email is already registered. Please login instead.");
       } else if (err?.code === "auth/invalid-email") {
         setError("Please enter a valid email address.");
       } else if (err?.code === "auth/weak-password") {
-        setError(
-          "Password is too weak. Please use at least 6 characters."
-        );
+        setError("Password is too weak. Please use at least 6 characters.");
       } else if (err?.code === "auth/network-request-failed") {
-        setError(
-          "Network error. Please check your internet connection."
-        );
+        setError("Network error. Please check your internet connection.");
       } else {
-        setError(
-          err?.message ||
-            "Registration failed. Please try again."
-        );
+        setError(err?.message || "Registration failed. Please try again.");
       }
     } finally {
       setLoading(false);
@@ -218,1006 +162,446 @@ const Register = () => {
   };
 
   return (
-    <div
-      className="register-page"
-      style={styles.page}
-    >
-      {/* BACKGROUND CIRCLES */}
-      <div
-        className="register-circle-one"
-        style={styles.circleOne}
-      />
+    <div className="sp-reg-auth-page">
+      <div className="sp-reg-auth-shell">
+        {/* =========================
+            LEFT EDITORIAL PANEL
+        ========================= */}
+        <div className="sp-reg-auth-brand">
+          <span className="sp-reg-eyebrow">SWASTPROVA</span>
 
-      <div
-        className="register-circle-two"
-        style={styles.circleTwo}
-      />
+          <h1>Start your journey toward a calmer, clearer mind.</h1>
 
-      <div
-        className="register-container"
-        style={styles.container}
-      >
-        {/* ======================================
-            BRAND PANEL
-        ====================================== */}
-        <div
-          className="register-brand-panel"
-          style={styles.brandPanel}
-        >
-          <div
-            className="register-brand-logo"
-            style={styles.brandLogo}
-          >
-            🌱
-          </div>
-
-          <h1 style={styles.brandTitle}>
-            Join Swastprova
-          </h1>
-
-          <p style={styles.brandSubtitle}>
-            Create your account and take
-            <br />
-            the first step toward better wellness.
+          <p className="sp-reg-lead">
+            Create your free Swastprova account to save your AI reflections,
+            track your well-being progress, and connect with mentors or
+            psychologists.
           </p>
 
-          <div
-            className="register-quote-box"
-            style={styles.quoteBox}
-          >
-            <div style={styles.quote}>
-              “Your wellbeing matters.”
-            </div>
-
-            <div style={styles.quoteSmall}>
-              Start today. Grow every day.
-            </div>
+          <div className="sp-reg-quote">
+            <strong>“Your wellbeing matters.”</strong>
+            <span>
+              Small, honest steps today build lasting strength tomorrow.
+            </span>
           </div>
 
-          <div
-            className="register-mini-features"
-            style={styles.miniFeatures}
-          >
-            <span>✓ Secure</span>
-            <span>✓ Private</span>
-            <span>✓ Supportive</span>
+          <div className="sp-reg-pillars">
+            <span>✓ Private &amp; Secure</span>
+            <span>✓ OTP Verified</span>
+            <span>✓ Student-First Care</span>
           </div>
         </div>
 
-        {/* ======================================
-            REGISTER CARD
-        ====================================== */}
-        <div
-          className="register-card"
-          style={styles.card}
-        >
-          {/* MOBILE LOGO */}
-          <div
-            className="register-mobile-logo"
-            style={styles.mobileLogo}
-          >
-            🌱
+        {/* =========================
+            RIGHT REGISTER FORM CARD
+        ========================= */}
+        <div className="sp-reg-auth-card">
+          <div className="sp-reg-auth-header">
+            <span className="sp-mobile-brand">SWASTPROVA</span>
+            <h2>Create Account</h2>
+            <p>Fill in your details to get started with Swastprova.</p>
           </div>
 
-          {/* HEADING */}
-          <div
-            className="register-heading"
-            style={styles.heading}
-          >
-            <h2
-              className="register-heading-title"
-              style={styles.headingTitle}
-            >
-              Create Account
-            </h2>
-
-            <p
-              className="register-heading-text"
-              style={styles.headingText}
-            >
-              Join Swastprova and begin your wellness journey.
-            </p>
-          </div>
-
-          {/* ======================================
-              FORM
-          ====================================== */}
-          <form
-            onSubmit={handleSubmit}
-            className="register-form"
-            style={styles.form}
-          >
+          <form onSubmit={handleSubmit} className="sp-reg-auth-form">
             {/* FULL NAME */}
-            <div
-              className="register-field"
-              style={styles.field}
-            >
-              <label
-                className="register-label"
-                style={styles.label}
-              >
-                Full Name
-              </label>
-
-              <div
-                className="register-input-wrapper"
-                style={styles.inputWrapper}
-              >
-                <span
-                  className="register-input-icon"
-                  style={styles.inputIcon}
-                >
-                  👤
-                </span>
-
+            <div className="sp-field">
+              <label htmlFor="reg-name">Full Name</label>
+              <div className="sp-input-box">
                 <input
-                  className="register-input"
+                  id="reg-name"
                   type="text"
                   name="name"
                   placeholder="Enter your full name"
                   value={formData.name}
                   onChange={handleChange}
-                  style={styles.input}
                   autoComplete="name"
                 />
               </div>
             </div>
 
             {/* EMAIL */}
-            <div
-              className="register-field"
-              style={styles.field}
-            >
-              <label
-                className="register-label"
-                style={styles.label}
-              >
-                Email Address
-              </label>
-
-              <div
-                className="register-input-wrapper"
-                style={styles.inputWrapper}
-              >
-                <span
-                  className="register-input-icon"
-                  style={styles.inputIcon}
-                >
-                  ✉️
-                </span>
-
+            <div className="sp-field">
+              <label htmlFor="reg-email">Email Address</label>
+              <div className="sp-input-box">
                 <input
-                  className="register-input"
+                  id="reg-email"
                   type="email"
                   name="email"
                   placeholder="you@example.com"
                   value={formData.email}
                   onChange={handleChange}
-                  style={styles.input}
                   autoComplete="email"
                 />
               </div>
             </div>
 
             {/* PASSWORD */}
-            <div
-              className="register-field"
-              style={styles.field}
-            >
-              <label
-                className="register-label"
-                style={styles.label}
-              >
-                Password
-              </label>
-
-              <div
-                className="register-input-wrapper"
-                style={styles.inputWrapper}
-              >
-                <span
-                  className="register-input-icon"
-                  style={styles.inputIcon}
-                >
-                  🔒
-                </span>
-
+            <div className="sp-field">
+              <label htmlFor="reg-password">Password</label>
+              <div className="sp-input-box">
                 <input
-                  className="register-input"
+                  id="reg-password"
                   type={showPassword ? "text" : "password"}
                   name="password"
-                  placeholder="Create a password"
+                  placeholder="Minimum 6 characters"
                   value={formData.password}
                   onChange={handleChange}
-                  style={styles.input}
                   autoComplete="new-password"
                 />
-
                 <button
                   type="button"
-                  className="register-eye-button"
-                  onClick={() =>
-                    setShowPassword((prev) => !prev)
-                  }
-                  style={styles.eyeButton}
-                  aria-label={
-                    showPassword
-                      ? "Hide password"
-                      : "Show password"
-                  }
+                  className="sp-toggle-pass"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? "🙈" : "👁️"}
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
 
             {/* CONFIRM PASSWORD */}
-            <div
-              className="register-field"
-              style={styles.field}
-            >
-              <label
-                className="register-label"
-                style={styles.label}
-              >
-                Confirm Password
-              </label>
-
-              <div
-                className="register-input-wrapper"
-                style={styles.inputWrapper}
-              >
-                <span
-                  className="register-input-icon"
-                  style={styles.inputIcon}
-                >
-                  🔐
-                </span>
-
+            <div className="sp-field">
+              <label htmlFor="reg-confirm-password">Confirm Password</label>
+              <div className="sp-input-box">
                 <input
-                  className="register-input"
-                  type={
-                    showConfirmPassword
-                      ? "text"
-                      : "password"
-                  }
+                  id="reg-confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
                   name="confirmPassword"
-                  placeholder="Confirm your password"
+                  placeholder="Re-enter your password"
                   value={formData.confirmPassword}
                   onChange={handleChange}
-                  style={styles.input}
                   autoComplete="new-password"
                 />
-
                 <button
                   type="button"
-                  className="register-eye-button"
-                  onClick={() =>
-                    setShowConfirmPassword(
-                      (prev) => !prev
-                    )
-                  }
-                  style={styles.eyeButton}
+                  className="sp-toggle-pass"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
                   aria-label={
                     showConfirmPassword
                       ? "Hide confirm password"
                       : "Show confirm password"
                   }
                 >
-                  {showConfirmPassword ? "🙈" : "👁️"}
+                  {showConfirmPassword ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
 
-            {/* ERROR */}
+            {/* ERROR ALERT */}
             {error && (
-              <div
-                className="register-error"
-                style={styles.error}
-              >
-                <span>⚠️</span>
-                <span>{error}</span>
+              <div className="sp-alert sp-alert-error" role="alert">
+                {error}
               </div>
             )}
 
-            {/* SUCCESS */}
+            {/* SUCCESS ALERT */}
             {message && (
-              <div
-                className="register-success"
-                style={styles.success}
-              >
-                <span>✓</span>
-                <span>{message}</span>
+              <div className="sp-alert sp-alert-success" role="status">
+                {message}
               </div>
             )}
 
             {/* SUBMIT */}
             <button
               type="submit"
-              className="register-primary-button"
               disabled={loading}
-              style={{
-                ...styles.primaryButton,
-                opacity: loading ? 0.7 : 1,
-                cursor: loading
-                  ? "not-allowed"
-                  : "pointer",
-              }}
+              className="sp-submit-btn"
             >
-              {loading
-                ? "Creating Account..."
-                : "Continue →"}
+              {loading ? "Creating Account..." : "Continue →"}
             </button>
           </form>
 
-          {/* LOGIN */}
-          <div
-            className="register-login-area"
-            style={styles.loginArea}
-          >
-            <span>
-              Already have an account?
-            </span>
-
+          {/* LOGIN LINK */}
+          <div className="sp-reg-auth-footer">
+            <span>Already have an account?</span>
             <button
               type="button"
+              className="sp-link-btn"
               onClick={() => navigate("/login")}
-              style={styles.loginButton}
             >
-              Login
+              Sign in
             </button>
           </div>
 
-          {/* INFO */}
-          <div
-            className="register-info"
-            style={styles.info}
-          >
-            📧 We'll send a 6-digit OTP to verify your email.
-          </div>
+          <p className="sp-otp-note">
+            We&apos;ll send a 6-digit verification code to your email to confirm
+            your account.
+          </p>
         </div>
       </div>
 
-      {/* ======================================
-          RESPONSIVE CSS
-      ====================================== */}
       <style>{`
-        * {
-          box-sizing: border-box;
+        .sp-reg-auth-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 36px 20px;
+          color: #1c2523;
         }
 
-        html,
-        body {
-          margin: 0;
-          padding: 0;
+        .sp-reg-auth-shell {
           width: 100%;
-          overflow-x: hidden;
+          max-width: 1020px;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 20px;
+          overflow: hidden;
+          box-shadow: 0 12px 36px rgba(24, 63, 57, 0.06);
         }
 
-        button,
-        input {
-          font-family: inherit;
+        /* LEFT BRAND PANEL */
+        .sp-reg-auth-brand {
+          background-color: #183f39;
+          color: #ffffff;
+          padding: 48px 42px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
         }
 
-        .register-input-wrapper:focus-within {
-          border-color: #2563eb !important;
-          background: #ffffff !important;
-          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+        .sp-reg-eyebrow {
+          font-size: 0.75rem;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          color: #a8cbc1;
+          margin-bottom: 16px;
         }
 
-        .register-primary-button {
-          transition:
-            transform 0.2s ease,
-            box-shadow 0.2s ease,
-            opacity 0.2s ease;
+        .sp-reg-auth-brand h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.85rem, 3vw, 2.35rem);
+          line-height: 1.18;
+          color: #ffffff;
+          margin-bottom: 16px;
         }
 
-        .register-primary-button:not(:disabled):hover {
-          transform: translateY(-1px);
-          box-shadow:
-            0 13px 28px rgba(37, 99, 235, 0.25);
+        .sp-reg-lead {
+          font-size: 0.96rem;
+          line-height: 1.7;
+          color: #d6e4de;
+          margin-bottom: 28px;
         }
 
-        .register-eye-button:hover {
-          opacity: 0.7;
+        .sp-reg-quote {
+          padding: 20px;
+          border-radius: 14px;
+          background-color: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          margin-bottom: 28px;
         }
 
-        .register-login-area button:hover {
+        .sp-reg-quote strong {
+          display: block;
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.15rem;
+          color: #ffffff;
+          margin-bottom: 6px;
+        }
+
+        .sp-reg-quote span {
+          display: block;
+          font-size: 0.86rem;
+          line-height: 1.5;
+          color: #cfe0d9;
+        }
+
+        .sp-reg-pillars {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          font-size: 0.82rem;
+          font-weight: 600;
+          color: #d6e4de;
+        }
+
+        /* RIGHT FORM CARD */
+        .sp-reg-auth-card {
+          padding: 42px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          background-color: #ffffff;
+        }
+
+        .sp-mobile-brand {
+          display: none;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          color: #183f39;
+          margin-bottom: 6px;
+        }
+
+        .sp-reg-auth-header {
+          margin-bottom: 22px;
+        }
+
+        .sp-reg-auth-header h2 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: 1.85rem;
+          color: #1c2523;
+          margin-bottom: 6px;
+        }
+
+        .sp-reg-auth-header p {
+          font-size: 0.92rem;
+          color: #5c6e69;
+        }
+
+        .sp-reg-auth-form {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+        }
+
+        .sp-field {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .sp-field label {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #1c2523;
+        }
+
+        .sp-input-box {
+          display: flex;
+          align-items: center;
+          border: 1px solid #cbd5cf;
+          border-radius: 10px;
+          background-color: #faf9f6;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .sp-input-box:focus-within {
+          border-color: #183f39;
+          background-color: #ffffff;
+          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-input-box input {
+          flex: 1;
+          min-width: 0;
+          border: none;
+          outline: none;
+          background: transparent;
+          padding: 12px 14px;
+          font-size: 0.95rem;
+          color: #1c2523;
+        }
+
+        .sp-toggle-pass {
+          border: none;
+          background: transparent;
+          color: #183f39;
+          font-size: 0.82rem;
+          font-weight: 600;
+          padding: 8px 14px;
+          cursor: pointer;
+        }
+
+        .sp-alert {
+          padding: 11px 14px;
+          border-radius: 10px;
+          font-size: 0.86rem;
+          font-weight: 500;
+          line-height: 1.5;
+        }
+
+        .sp-alert-error {
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+        }
+
+        .sp-alert-success {
+          background-color: #e6efe9;
+          border: 1px solid #b8d4c5;
+          color: #183f39;
+        }
+
+        .sp-submit-btn {
+          width: 100%;
+          padding: 14px 20px;
+          border-radius: 10px;
+          border: none;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.96rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background-color 0.2s ease;
+          margin-top: 4px;
+        }
+
+        .sp-submit-btn:hover:not(:disabled) {
+          background-color: #24574f;
+        }
+
+        .sp-submit-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+
+        .sp-reg-auth-footer {
+          margin-top: 22px;
+          padding-top: 16px;
+          border-top: 1px solid #eeece6;
+          text-align: center;
+          font-size: 0.9rem;
+          color: #5c6e69;
+        }
+
+        .sp-link-btn {
+          border: none;
+          background: transparent;
+          color: #183f39;
+          font-weight: 700;
+          font-size: 0.9rem;
+          margin-left: 6px;
+          cursor: pointer;
           text-decoration: underline;
         }
 
-        /* ======================================
-           TABLET
-        ====================================== */
-        @media (max-width: 900px) {
-          .register-page {
-            padding: 25px 15px !important;
-          }
-
-          .register-container {
-            max-width: 760px !important;
-          }
-
-          .register-brand-panel {
-            padding: 40px 30px !important;
-          }
-
-          .register-card {
-            padding: 35px 30px !important;
-          }
-
-          .register-brand-title {
-            font-size: 34px !important;
-          }
+        .sp-otp-note {
+          margin-top: 14px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          background-color: #f3f1ec;
+          color: #5c6e69;
+          font-size: 0.78rem;
+          text-align: center;
+          line-height: 1.5;
         }
 
-        /* ======================================
-           MOBILE
-        ====================================== */
-        @media (max-width: 700px) {
-          .register-page {
-            min-height: 100vh !important;
-            min-height: 100dvh !important;
-            padding: 16px 10px !important;
-            align-items: flex-start !important;
-            overflow-y: auto !important;
+        /* RESPONSIVE */
+        @media (max-width: 820px) {
+          .sp-reg-auth-shell {
+            grid-template-columns: 1fr;
+            max-width: 480px;
           }
 
-          .register-circle-one {
-            width: 260px !important;
-            height: 260px !important;
-            top: -120px !important;
-            left: -130px !important;
+          .sp-reg-auth-brand {
+            display: none;
           }
 
-          .register-circle-two {
-            width: 260px !important;
-            height: 260px !important;
-            bottom: -120px !important;
-            right: -130px !important;
+          .sp-mobile-brand {
+            display: block;
           }
 
-          .register-container {
-            display: block !important;
-            width: 100% !important;
-            max-width: 520px !important;
-            margin: 8px auto !important;
-            border-radius: 22px !important;
-            overflow: hidden !important;
-          }
-
-          .register-brand-panel {
-            display: none !important;
-          }
-
-          .register-card {
-            width: 100% !important;
-            min-height: auto !important;
-            padding: 28px 20px 24px !important;
-            border-radius: 22px !important;
-          }
-
-          .register-mobile-logo {
-            display: flex !important;
-          }
-
-          .register-heading {
-            margin-bottom: 22px !important;
-          }
-
-          .register-heading-title {
-            font-size: 27px !important;
-            line-height: 1.2 !important;
-          }
-
-          .register-heading-text {
-            font-size: 13px !important;
-            line-height: 1.55 !important;
-          }
-
-          .register-form {
-            gap: 14px !important;
-          }
-
-          .register-field {
-            gap: 6px !important;
-          }
-
-          .register-label {
-            font-size: 12.5px !important;
-          }
-
-          .register-input-wrapper {
-            width: 100% !important;
-            min-height: 49px !important;
-            border-radius: 12px !important;
-          }
-
-          .register-input {
-            min-width: 0 !important;
-            width: 100% !important;
-            font-size: 14px !important;
-            padding: 12px 8px !important;
-          }
-
-          .register-input-icon {
-            flex-shrink: 0 !important;
-            padding-left: 12px !important;
-            font-size: 14px !important;
-          }
-
-          .register-eye-button {
-            flex-shrink: 0 !important;
-            padding: 7px 10px !important;
-            font-size: 14px !important;
-          }
-
-          .register-error,
-          .register-success {
-            font-size: 11.5px !important;
-            line-height: 1.4 !important;
-            word-break: break-word !important;
-          }
-
-          .register-primary-button {
-            width: 100% !important;
-            min-height: 49px !important;
-            padding: 13px !important;
-            font-size: 14px !important;
-            border-radius: 12px !important;
-          }
-
-          .register-login-area {
-            margin-top: 19px !important;
-            padding-top: 16px !important;
-            font-size: 12px !important;
-          }
-
-          .register-info {
-            margin-top: 15px !important;
-            font-size: 10.5px !important;
-            line-height: 1.45 !important;
-          }
-        }
-
-        /* ======================================
-           SMALL PHONES
-        ====================================== */
-        @media (max-width: 430px) {
-          .register-page {
-            padding: 10px 7px !important;
-          }
-
-          .register-container {
-            margin: 3px auto !important;
-            border-radius: 18px !important;
-          }
-
-          .register-card {
-            padding: 23px 15px 19px !important;
-            border-radius: 18px !important;
-          }
-
-          .register-mobile-logo {
-            width: 52px !important;
-            height: 52px !important;
-            border-radius: 16px !important;
-            font-size: 25px !important;
-            margin-bottom: 15px !important;
-          }
-
-          .register-heading {
-            margin-bottom: 19px !important;
-          }
-
-          .register-heading-title {
-            font-size: 24px !important;
-          }
-
-          .register-heading-text {
-            font-size: 12.5px !important;
-          }
-
-          .register-form {
-            gap: 13px !important;
-          }
-
-          .register-label {
-            font-size: 12px !important;
-          }
-
-          .register-input-wrapper {
-            min-height: 47px !important;
-          }
-
-          .register-input-icon {
-            padding-left: 11px !important;
-            font-size: 13px !important;
-          }
-
-          .register-input {
-            font-size: 13px !important;
-            padding: 11px 7px !important;
-          }
-
-          .register-eye-button {
-            padding: 7px 9px !important;
-            font-size: 13px !important;
-          }
-
-          .register-error,
-          .register-success {
-            font-size: 11px !important;
-            padding: 9px 10px !important;
-          }
-
-          .register-primary-button {
-            min-height: 47px !important;
-            font-size: 13.5px !important;
-          }
-
-          .register-login-area {
-            font-size: 11.5px !important;
-          }
-
-          .register-info {
-            padding: 8px 6px !important;
-            font-size: 9.5px !important;
-          }
-        }
-
-        /* ======================================
-           VERY SMALL PHONES
-        ====================================== */
-        @media (max-width: 350px) {
-          .register-page {
-            padding: 8px 5px !important;
-          }
-
-          .register-card {
-            padding: 20px 12px 17px !important;
-          }
-
-          .register-mobile-logo {
-            width: 48px !important;
-            height: 48px !important;
-            font-size: 23px !important;
-            margin-bottom: 13px !important;
-          }
-
-          .register-heading-title {
-            font-size: 22px !important;
-          }
-
-          .register-heading-text {
-            font-size: 11.5px !important;
-          }
-
-          .register-form {
-            gap: 11px !important;
-          }
-
-          .register-label {
-            font-size: 11.5px !important;
-          }
-
-          .register-input-wrapper {
-            min-height: 45px !important;
-          }
-
-          .register-input {
-            font-size: 12px !important;
-            padding: 10px 6px !important;
-          }
-
-          .register-input-icon {
-            padding-left: 9px !important;
-            font-size: 12px !important;
-          }
-
-          .register-eye-button {
-            padding: 6px 7px !important;
-            font-size: 12px !important;
-          }
-
-          .register-primary-button {
-            min-height: 45px !important;
-            font-size: 12.5px !important;
-          }
-
-          .register-login-area {
-            font-size: 10.5px !important;
-          }
-
-          .register-info {
-            font-size: 9px !important;
+          .sp-reg-auth-card {
+            padding: 32px 24px;
           }
         }
       `}</style>
     </div>
   );
-};
-
-// ==========================================
-// STYLES
-// ==========================================
-const styles = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "30px 20px",
-    position: "relative",
-    overflow: "hidden",
-    background:
-      "linear-gradient(135deg,#eff6ff,#faf5ff,#fdf2f8)",
-    fontFamily:
-      "Inter, Poppins, Arial, sans-serif",
-    boxSizing: "border-box",
-  },
-
-  circleOne: {
-    position: "absolute",
-    width: "420px",
-    height: "420px",
-    borderRadius: "50%",
-    background: "rgba(37,99,235,0.10)",
-    top: "-180px",
-    left: "-150px",
-    pointerEvents: "none",
-  },
-
-  circleTwo: {
-    position: "absolute",
-    width: "400px",
-    height: "400px",
-    borderRadius: "50%",
-    background: "rgba(236,72,153,0.10)",
-    bottom: "-170px",
-    right: "-150px",
-    pointerEvents: "none",
-  },
-
-  container: {
-    width: "100%",
-    maxWidth: "1050px",
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    borderRadius: "30px",
-    overflow: "hidden",
-    boxShadow:
-      "0 30px 80px rgba(15,23,42,0.14)",
-    position: "relative",
-    zIndex: 2,
-  },
-
-  brandPanel: {
-    padding: "50px 45px",
-    background:
-      "linear-gradient(145deg,#2563eb,#6366f1 55%,#ec4899)",
-    color: "white",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-  },
-
-  brandLogo: {
-    width: "70px",
-    height: "70px",
-    borderRadius: "22px",
-    background: "rgba(255,255,255,0.18)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "34px",
-    marginBottom: "22px",
-  },
-
-  brandTitle: {
-    fontSize: "40px",
-    margin: "0 0 12px",
-    fontWeight: "900",
-  },
-
-  brandSubtitle: {
-    fontSize: "16px",
-    lineHeight: "1.7",
-    opacity: 0.9,
-    marginBottom: "35px",
-  },
-
-  quoteBox: {
-    padding: "22px",
-    borderRadius: "18px",
-    background: "rgba(255,255,255,0.12)",
-    border:
-      "1px solid rgba(255,255,255,0.18)",
-    marginBottom: "30px",
-  },
-
-  quote: {
-    fontSize: "20px",
-    fontWeight: "800",
-    marginBottom: "7px",
-  },
-
-  quoteSmall: {
-    fontSize: "13px",
-    opacity: 0.8,
-  },
-
-  miniFeatures: {
-    display: "flex",
-    gap: "18px",
-    flexWrap: "wrap",
-    fontSize: "12px",
-    fontWeight: "700",
-    opacity: 0.9,
-  },
-
-  card: {
-    padding: "45px",
-    background: "rgba(255,255,255,0.97)",
-    minHeight: "620px",
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-  },
-
-  mobileLogo: {
-    display: "none",
-    width: "58px",
-    height: "58px",
-    borderRadius: "18px",
-    background:
-      "linear-gradient(135deg,#eff6ff,#f5f3ff)",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "28px",
-    marginBottom: "18px",
-  },
-
-  heading: {
-    marginBottom: "25px",
-  },
-
-  headingTitle: {
-    margin: "0 0 9px",
-    fontSize: "31px",
-    fontWeight: "900",
-    color: "#0f172a",
-  },
-
-  headingText: {
-    margin: 0,
-    color: "#64748b",
-    fontSize: "14px",
-    lineHeight: "1.6",
-  },
-
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "15px",
-  },
-
-  field: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "7px",
-  },
-
-  label: {
-    color: "#334155",
-    fontSize: "13px",
-    fontWeight: "700",
-  },
-
-  inputWrapper: {
-    display: "flex",
-    alignItems: "center",
-    border: "1px solid #dbe2ea",
-    borderRadius: "13px",
-    background: "#f8fafc",
-    transition: "0.2s",
-  },
-
-  inputIcon: {
-    paddingLeft: "13px",
-    fontSize: "15px",
-  },
-
-  input: {
-    flex: 1,
-    minWidth: 0,
-    width: "100%",
-    border: "none",
-    outline: "none",
-    background: "transparent",
-    padding: "13px 11px",
-    fontSize: "14px",
-    color: "#0f172a",
-  },
-
-  eyeButton: {
-    border: "none",
-    background: "transparent",
-    cursor: "pointer",
-    padding: "8px 12px",
-    fontSize: "15px",
-    flexShrink: 0,
-  },
-
-  primaryButton: {
-    border: "none",
-    borderRadius: "13px",
-    padding: "15px",
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    color: "white",
-    fontSize: "15px",
-    fontWeight: "800",
-    boxShadow:
-      "0 10px 25px rgba(37,99,235,0.20)",
-    width: "100%",
-  },
-
-  error: {
-    display: "flex",
-    gap: "8px",
-    padding: "10px 12px",
-    borderRadius: "10px",
-    background: "#fef2f2",
-    color: "#b91c1c",
-    fontSize: "13px",
-    fontWeight: "600",
-    alignItems: "flex-start",
-    wordBreak: "break-word",
-  },
-
-  success: {
-    display: "flex",
-    gap: "8px",
-    padding: "10px 12px",
-    borderRadius: "10px",
-    background: "#f0fdf4",
-    color: "#15803d",
-    fontSize: "13px",
-    fontWeight: "600",
-    alignItems: "flex-start",
-    wordBreak: "break-word",
-  },
-
-  loginArea: {
-    textAlign: "center",
-    marginTop: "22px",
-    paddingTop: "18px",
-    borderTop: "1px solid #e2e8f0",
-    color: "#64748b",
-    fontSize: "13px",
-  },
-
-  loginButton: {
-    border: "none",
-    background: "transparent",
-    color: "#2563eb",
-    fontWeight: "800",
-    cursor: "pointer",
-    marginLeft: "6px",
-  },
-
-  info: {
-    marginTop: "18px",
-    padding: "10px",
-    borderRadius: "10px",
-    background: "#eff6ff",
-    color: "#64748b",
-    textAlign: "center",
-    fontSize: "11px",
-    lineHeight: "1.5",
-  },
 };
 
 export default Register;

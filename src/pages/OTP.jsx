@@ -3,8 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "../firebase";
 
 const API_URL =
-  import.meta.env.VITE_API_URL ||
-  "https://swastprova-2.onrender.com";
+  import.meta.env.VITE_API_URL || "https://swastprova-2.onrender.com";
 
 const OTP = () => {
   const navigate = useNavigate();
@@ -25,22 +24,17 @@ const OTP = () => {
   const [timer, setTimer] = useState(60);
 
   // =========================
-  // SAVE EMAIL
+  // SAVE EMAIL IN SESSION
   // =========================
-
   useEffect(() => {
     if (email) {
-      sessionStorage.setItem(
-        "swastprovaOTPEmail",
-        email
-      );
+      sessionStorage.setItem("swastprovaOTPEmail", email);
     }
   }, [email]);
 
   // =========================
-  // OTP TIMER
+  // RESEND COUNTDOWN TIMER
   // =========================
-
   useEffect(() => {
     if (timer <= 0) return;
 
@@ -54,7 +48,6 @@ const OTP = () => {
   // =========================
   // VERIFY OTP
   // =========================
-
   const handleVerifyOTP = async (e) => {
     e.preventDefault();
 
@@ -62,78 +55,46 @@ const OTP = () => {
     setMessage("");
 
     if (!email) {
-      setError(
-        "Email information is missing. Please register again."
-      );
+      setError("Email information is missing. Please register again.");
       return;
     }
 
     if (!/^\d{6}$/.test(otp)) {
-      setError(
-        "Please enter a valid 6-digit OTP."
-      );
+      setError("Please enter a valid 6-digit OTP.");
       return;
     }
 
     try {
       setLoading(true);
 
-      // ==========================================
-      // VERIFY OTP FROM BACKEND
-      // ==========================================
+      const response = await fetch(`${API_URL}/register/verify-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          otp,
+        }),
+      });
 
-      const response = await fetch(
-        `${API_URL}/register/verify-otp`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim().toLowerCase(),
-            otp,
-          }),
-        }
-      );
-
-      const responseText =
-        await response.text();
-
+      const responseText = await response.text();
       let data;
 
       try {
         data = JSON.parse(responseText);
       } catch {
-        throw new Error(
-          "Server returned an invalid response."
-        );
+        throw new Error("Server returned an invalid response.");
       }
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message ||
-            "Invalid or expired OTP."
-        );
+        throw new Error(data.message || "Invalid or expired OTP.");
       }
 
-      // ==========================================
-      // CHECK FIREBASE USER
-      // ==========================================
-
-      const firebaseUser =
-        auth.currentUser;
+      const firebaseUser = auth.currentUser;
 
       if (firebaseUser) {
-        console.log(
-          "✅ Firebase user confirmed:",
-          firebaseUser.uid
-        );
-
-        sessionStorage.setItem(
-          "swastprovaFirebaseUid",
-          firebaseUser.uid
-        );
-
+        sessionStorage.setItem("swastprovaFirebaseUid", firebaseUser.uid);
         sessionStorage.setItem(
           "swastprovaUserEmail",
           firebaseUser.email || email
@@ -145,54 +106,25 @@ const OTP = () => {
             firebaseUser.displayName
           );
         }
-      } else {
-        console.warn(
-          "⚠️ Firebase user session not found."
-        );
       }
 
-      // ==========================================
-      // CLEAN OTP DATA
-      // ==========================================
+      sessionStorage.removeItem("swastprovaOTPEmail");
+      sessionStorage.removeItem("swastprovaRegistration");
 
-      sessionStorage.removeItem(
-        "swastprovaOTPEmail"
-      );
-
-      sessionStorage.removeItem(
-        "swastprovaRegistration"
-      );
-
-      // ==========================================
-      // SUCCESS
-      // ==========================================
-
-      setMessage(
-        "Email verified successfully! Your account is ready."
-      );
-
-      // ==========================================
-      // GO TO LOGIN
-      // ==========================================
+      setMessage("Email verified successfully! Redirecting to sign in...");
 
       setTimeout(() => {
         navigate("/login", {
           state: {
-            email:
-              email.trim().toLowerCase(),
+            email: email.trim().toLowerCase(),
             registered: true,
           },
         });
       }, 1200);
     } catch (err) {
-      console.error(
-        "OTP VERIFICATION ERROR:",
-        err
-      );
-
+      console.error("OTP VERIFICATION ERROR:", err);
       setError(
-        err.message ||
-          "OTP verification failed. Please try again."
+        err.message || "OTP verification failed. Please try again."
       );
     } finally {
       setLoading(false);
@@ -202,75 +134,49 @@ const OTP = () => {
   // =========================
   // RESEND OTP
   // =========================
-
   const handleResendOTP = async () => {
     setError("");
     setMessage("");
 
     if (!email) {
-      setError(
-        "Email information is missing. Please register again."
-      );
+      setError("Email information is missing. Please register again.");
       return;
     }
 
-    if (timer > 0) {
-      return;
-    }
+    if (timer > 0) return;
 
     try {
       setResending(true);
 
-      const response = await fetch(
-        `${API_URL}/register/resend-otp`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email:
-              email.trim().toLowerCase(),
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/register/resend-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+        }),
+      });
 
-      const responseText =
-        await response.text();
-
+      const responseText = await response.text();
       let data;
 
       try {
         data = JSON.parse(responseText);
       } catch {
-        throw new Error(
-          "Server returned an invalid response."
-        );
+        throw new Error("Server returned an invalid response.");
       }
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message ||
-            "Unable to resend OTP."
-        );
+        throw new Error(data.message || "Unable to resend OTP.");
       }
 
-      setMessage(
-        "A new OTP has been sent to your email."
-      );
-
+      setMessage("A new 6-digit OTP has been sent to your email.");
       setOtp("");
       setTimer(60);
     } catch (err) {
-      console.error(
-        "RESEND OTP ERROR:",
-        err
-      );
-
-      setError(
-        err.message ||
-          "Unable to resend OTP."
-      );
+      console.error("RESEND OTP ERROR:", err);
+      setError(err.message || "Unable to resend OTP.");
     } finally {
       setResending(false);
     }
@@ -279,637 +185,308 @@ const OTP = () => {
   // =========================
   // BACK TO REGISTER
   // =========================
-
   const handleBack = () => {
-    sessionStorage.removeItem(
-      "swastprovaOTPEmail"
-    );
-
-    sessionStorage.removeItem(
-      "swastprovaRegistration"
-    );
-
+    sessionStorage.removeItem("swastprovaOTPEmail");
+    sessionStorage.removeItem("swastprovaRegistration");
     navigate("/register");
   };
 
   return (
-    <div
-      style={styles.page}
-      className="otp-page"
-    >
-      {/* BACKGROUND */}
+    <div className="sp-otp-page">
+      <div className="sp-otp-card">
+        <div className="sp-otp-accent-bar" />
 
-      <div style={styles.circleOne}></div>
-      <div style={styles.circleTwo}></div>
+        <div className="sp-otp-body">
+          <span className="sp-otp-pill">EMAIL VERIFICATION</span>
 
-      {/* =========================
-          OTP CARD
-      ========================= */}
+          <h1>Verify Your Email</h1>
 
-      <div
-        style={styles.card}
-        className="otp-card"
-      >
-        {/* LOGO */}
+          <p className="sp-otp-subtitle">
+            We&apos;ve sent a 6-digit verification code to
+          </p>
 
-        <div
-          style={styles.logo}
-          className="otp-logo"
-        >
-          🌱
-        </div>
+          <div className="sp-otp-email">{email || "your email address"}</div>
 
-        {/* TITLE */}
+          <form onSubmit={handleVerifyOTP} className="sp-otp-form">
+            <label htmlFor="otp-code" className="sp-otp-label">
+              Enter 6-Digit Code
+            </label>
 
-        <h1
-          style={styles.title}
-          className="otp-title"
-        >
-          Verify Your Email
-        </h1>
+            <input
+              id="otp-code"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              autoFocus
+              value={otp}
+              placeholder="000000"
+              onChange={(e) => {
+                const value = e.target.value.replace(/\D/g, "");
+                setOtp(value);
+                setError("");
+                setMessage("");
+              }}
+              className="sp-otp-input"
+              autoComplete="one-time-code"
+            />
 
-        <p
-          style={styles.subtitle}
-          className="otp-subtitle"
-        >
-          We've sent a 6-digit verification
-          code to
-        </p>
+            {error && (
+              <div className="sp-alert sp-alert-error" role="alert">
+                {error}
+              </div>
+            )}
 
-        <div
-          style={styles.email}
-          className="otp-email"
-        >
-          {email || "your email"}
-        </div>
+            {message && (
+              <div className="sp-alert sp-alert-success" role="status">
+                {message}
+              </div>
+            )}
 
-        {/* OTP FORM */}
-
-        <form
-          onSubmit={handleVerifyOTP}
-          style={styles.form}
-          className="otp-form"
-        >
-          <label
-            style={styles.label}
-            className="otp-label"
-          >
-            Enter OTP
-          </label>
-
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={6}
-            autoFocus
-            value={otp}
-            placeholder="000000"
-            onChange={(e) => {
-              const value =
-                e.target.value.replace(
-                  /\D/g,
-                  ""
-                );
-
-              setOtp(value);
-              setError("");
-              setMessage("");
-            }}
-            style={styles.otpInput}
-            className="otp-input"
-            autoComplete="one-time-code"
-          />
-
-          {/* ERROR */}
-
-          {error && (
-            <div
-              style={styles.error}
-              className="otp-message"
-            >
-              <span>⚠️</span>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* SUCCESS */}
-
-          {message && (
-            <div
-              style={styles.success}
-              className="otp-message"
-            >
-              <span>✓</span>
-              <span>{message}</span>
-            </div>
-          )}
-
-          {/* VERIFY BUTTON */}
-
-          <button
-            type="submit"
-            disabled={
-              loading ||
-              otp.length !== 6
-            }
-            style={{
-              ...styles.verifyButton,
-              opacity:
-                loading ||
-                otp.length !== 6
-                  ? 0.65
-                  : 1,
-              cursor:
-                loading ||
-                otp.length !== 6
-                  ? "not-allowed"
-                  : "pointer",
-            }}
-            className="otp-verify-button"
-          >
-            {loading
-              ? "Verifying..."
-              : "Verify OTP →"}
-          </button>
-        </form>
-
-        {/* RESEND */}
-
-        <div
-          style={styles.resendArea}
-          className="otp-resend-area"
-        >
-          {timer > 0 ? (
-            <p style={styles.timerText}>
-              Resend OTP{" "}
-              <span className="otp-timer">
-                in{" "}
-                <strong>
-                  {timer}s
-                </strong>
-              </span>
-            </p>
-          ) : (
             <button
-              type="button"
-              onClick={handleResendOTP}
-              disabled={resending}
-              style={styles.resendButton}
-              className="otp-resend-button"
+              type="submit"
+              disabled={loading || otp.length !== 6}
+              className="sp-otp-submit"
             >
-              {resending
-                ? "Sending..."
-                : "Resend OTP"}
+              {loading ? "Verifying Code..." : "Verify OTP →"}
             </button>
-          )}
-        </div>
+          </form>
 
-        {/* BACK */}
+          {/* RESEND SECTION */}
+          <div className="sp-otp-resend">
+            {timer > 0 ? (
+              <span>
+                Resend code in <strong>{timer}s</strong>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleResendOTP}
+                disabled={resending}
+                className="sp-otp-resend-btn"
+              >
+                {resending ? "Sending new code..." : "Resend Verification Code"}
+              </button>
+            )}
+          </div>
 
-        <button
-          type="button"
-          onClick={handleBack}
-          style={styles.backButton}
-          className="otp-back-button"
-        >
-          ← Back to Registration
-        </button>
+          {/* BACK LINK */}
+          <button
+            type="button"
+            onClick={handleBack}
+            className="sp-otp-back-btn"
+          >
+            ← Back to Registration
+          </button>
 
-        {/* SECURITY */}
-
-        <div
-          style={styles.info}
-          className="otp-info"
-        >
-          🔒 Your verification code is private.
-          <br />
-          Never share your OTP with anyone.
+          <p className="sp-otp-note">
+            Your verification code is private. Never share your OTP with anyone.
+          </p>
         </div>
       </div>
 
-      {/* =========================
-          RESPONSIVE CSS
-      ========================= */}
-
       <style>{`
-        * {
-          box-sizing: border-box;
+        .sp-otp-page {
+          min-height: calc(100vh - 70px);
+          background-color: #faf9f6;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 36px 20px;
+          color: #1c2523;
         }
 
-        html,
-        body {
-          margin: 0;
-          padding: 0;
+        .sp-otp-card {
           width: 100%;
+          max-width: 460px;
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 18px;
+          overflow: hidden;
+          box-shadow: 0 12px 36px rgba(24, 63, 57, 0.06);
         }
 
-        button,
-        input {
-          font-family: inherit;
+        .sp-otp-accent-bar {
+          height: 5px;
+          width: 100%;
+          background-color: #183f39;
         }
 
-        .otp-input {
-          transition:
-            border-color 0.2s ease,
-            background 0.2s ease,
-            box-shadow 0.2s ease;
+        .sp-otp-body {
+          padding: 38px 34px 32px;
+          text-align: center;
         }
 
-        .otp-input:focus {
-          border-color: #2563eb !important;
-          background: #ffffff !important;
-          box-shadow:
-            0 0 0 3px rgba(37, 99, 235, 0.08);
+        .sp-otp-pill {
+          display: inline-block;
+          padding: 5px 13px;
+          border-radius: 999px;
+          background-color: #e6efe9;
+          color: #183f39;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          margin-bottom: 14px;
         }
 
-        .otp-verify-button:not(:disabled),
-        .otp-resend-button:not(:disabled),
-        .otp-back-button {
-          transition:
-            transform 0.2s ease,
-            opacity 0.2s ease;
+        .sp-otp-body h1 {
+          font-family: "Fraunces", Georgia, serif;
+          font-size: clamp(1.7rem, 4vw, 2.15rem);
+          color: #1c2523;
+          margin-bottom: 8px;
         }
 
-        .otp-verify-button:not(:disabled):active {
-          transform: scale(0.98);
+        .sp-otp-subtitle {
+          font-size: 0.92rem;
+          color: #5c6e69;
+          margin-bottom: 6px;
         }
 
-        .otp-resend-button:not(:disabled):hover {
-          opacity: 0.75;
+        .sp-otp-email {
+          display: inline-block;
+          padding: 6px 14px;
+          border-radius: 8px;
+          background-color: #f3f1ec;
+          color: #183f39;
+          font-size: 0.9rem;
+          font-weight: 700;
+          margin-bottom: 26px;
+          word-break: break-word;
+          overflow-wrap: anywhere;
         }
 
-        .otp-back-button:hover {
-          color: #2563eb !important;
+        .sp-otp-form {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          text-align: left;
         }
 
-        @media (max-width: 600px) {
-          .otp-page {
-            min-height: 100vh !important;
-            min-height: 100dvh !important;
-            padding: 18px 12px !important;
-            align-items: center !important;
-          }
-
-          .otp-card {
-            width: 100% !important;
-            max-width: 480px !important;
-            padding: 30px 22px 24px !important;
-            border-radius: 22px !important;
-          }
-
-          .otp-logo {
-            width: 62px !important;
-            height: 62px !important;
-            border-radius: 19px !important;
-            font-size: 29px !important;
-            margin-bottom: 18px !important;
-          }
-
-          .otp-title {
-            font-size: 26px !important;
-            line-height: 1.2 !important;
-          }
-
-          .otp-subtitle {
-            font-size: 13px !important;
-          }
-
-          .otp-email {
-            font-size: 13px !important;
-            margin-bottom: 25px !important;
-          }
-
-          .otp-form {
-            gap: 12px !important;
-          }
-
-          .otp-label {
-            font-size: 12px !important;
-          }
-
-          .otp-input {
-            min-height: 54px !important;
-            padding: 13px 8px !important;
-            font-size: 24px !important;
-            letter-spacing: 8px !important;
-            border-radius: 12px !important;
-          }
-
-          .otp-verify-button {
-            min-height: 49px !important;
-            border-radius: 12px !important;
-            padding: 13px !important;
-            font-size: 14px !important;
-          }
-
-          .otp-message {
-            font-size: 12px !important;
-            padding: 10px 11px !important;
-          }
-
-          .otp-resend-area {
-            margin-top: 19px !important;
-          }
-
-          .otp-back-button {
-            margin-top: 16px !important;
-            font-size: 12px !important;
-          }
-
-          .otp-info {
-            margin-top: 21px !important;
-            padding: 10px !important;
-            font-size: 10px !important;
-          }
+        .sp-otp-label {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #1c2523;
         }
 
-        @media (max-width: 430px) {
-          .otp-page {
-            padding: 12px 8px !important;
-          }
-
-          .otp-card {
-            padding: 25px 16px 20px !important;
-            border-radius: 19px !important;
-          }
-
-          .otp-logo {
-            width: 54px !important;
-            height: 54px !important;
-            border-radius: 16px !important;
-            font-size: 25px !important;
-            margin-bottom: 15px !important;
-          }
-
-          .otp-title {
-            font-size: 23px !important;
-          }
-
-          .otp-subtitle {
-            font-size: 12px !important;
-            line-height: 1.5 !important;
-          }
-
-          .otp-email {
-            font-size: 12px !important;
-            margin-top: 7px !important;
-            margin-bottom: 22px !important;
-          }
-
-          .otp-input {
-            min-height: 51px !important;
-            font-size: 22px !important;
-            letter-spacing: 7px !important;
-          }
-
-          .otp-verify-button {
-            min-height: 47px !important;
-            font-size: 13px !important;
-          }
-
-          .otp-timer {
-            font-size: 12px !important;
-          }
-
-          .otp-resend-button {
-            font-size: 12px !important;
-          }
+        .sp-otp-input {
+          width: 100%;
+          padding: 15px 12px;
+          border-radius: 10px;
+          border: 1.5px solid #cbd5cf;
+          background-color: #faf9f6;
+          text-align: center;
+          letter-spacing: 10px;
+          font-size: 1.65rem;
+          font-weight: 700;
+          color: #1c2523;
+          outline: none;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
-        @media (max-width: 350px) {
-          .otp-card {
-            padding: 22px 13px 18px !important;
+        .sp-otp-input:focus {
+          border-color: #183f39;
+          background-color: #ffffff;
+          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
+        }
+
+        .sp-alert {
+          padding: 11px 14px;
+          border-radius: 10px;
+          font-size: 0.86rem;
+          font-weight: 500;
+          line-height: 1.5;
+        }
+
+        .sp-alert-error {
+          background-color: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+        }
+
+        .sp-alert-success {
+          background-color: #e6efe9;
+          border: 1px solid #b8d4c5;
+          color: #183f39;
+        }
+
+        .sp-otp-submit {
+          width: 100%;
+          padding: 14px 20px;
+          border-radius: 10px;
+          border: none;
+          background-color: #183f39;
+          color: #ffffff;
+          font-size: 0.96rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background-color 0.2s ease;
+        }
+
+        .sp-otp-submit:hover:not(:disabled) {
+          background-color: #24574f;
+        }
+
+        .sp-otp-submit:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .sp-otp-resend {
+          margin-top: 22px;
+          font-size: 0.88rem;
+          color: #5c6e69;
+        }
+
+        .sp-otp-resend strong {
+          color: #183f39;
+        }
+
+        .sp-otp-resend-btn {
+          border: none;
+          background: transparent;
+          color: #183f39;
+          font-weight: 700;
+          font-size: 0.88rem;
+          text-decoration: underline;
+          cursor: pointer;
+        }
+
+        .sp-otp-back-btn {
+          margin-top: 14px;
+          border: none;
+          background: transparent;
+          color: #5c6e69;
+          font-size: 0.85rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .sp-otp-back-btn:hover {
+          color: #183f39;
+        }
+
+        .sp-otp-note {
+          margin-top: 22px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          background-color: #f3f1ec;
+          color: #5c6e69;
+          font-size: 0.78rem;
+          line-height: 1.5;
+        }
+
+        @media (max-width: 480px) {
+          .sp-otp-body {
+            padding: 28px 20px 24px;
           }
 
-          .otp-title {
-            font-size: 21px !important;
-          }
-
-          .otp-subtitle {
-            font-size: 11.5px !important;
-          }
-
-          .otp-email {
-            font-size: 11.5px !important;
-          }
-
-          .otp-input {
-            font-size: 20px !important;
-            letter-spacing: 6px !important;
-          }
-
-          .otp-info {
-            font-size: 9.5px !important;
+          .sp-otp-input {
+            font-size: 1.4rem;
+            letter-spacing: 7px;
           }
         }
       `}</style>
     </div>
   );
-};
-
-// ==========================================
-// STYLES
-// ==========================================
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "30px 20px",
-    position: "relative",
-    overflow: "hidden",
-    background:
-      "linear-gradient(135deg,#eff6ff,#faf5ff,#fdf2f8)",
-    fontFamily:
-      "Inter, Poppins, Arial, sans-serif",
-    boxSizing: "border-box",
-  },
-
-  circleOne: {
-    position: "absolute",
-    width: "420px",
-    height: "420px",
-    borderRadius: "50%",
-    background:
-      "rgba(37,99,235,0.10)",
-    top: "-180px",
-    left: "-150px",
-    pointerEvents: "none",
-  },
-
-  circleTwo: {
-    position: "absolute",
-    width: "400px",
-    height: "400px",
-    borderRadius: "50%",
-    background:
-      "rgba(236,72,153,0.10)",
-    bottom: "-170px",
-    right: "-150px",
-    pointerEvents: "none",
-  },
-
-  card: {
-    width: "100%",
-    maxWidth: "480px",
-    padding: "45px 40px",
-    background:
-      "rgba(255,255,255,0.97)",
-    borderRadius: "28px",
-    boxShadow:
-      "0 30px 80px rgba(15,23,42,0.14)",
-    textAlign: "center",
-    position: "relative",
-    zIndex: 2,
-    boxSizing: "border-box",
-  },
-
-  logo: {
-    width: "75px",
-    height: "75px",
-    margin: "0 auto 22px",
-    borderRadius: "23px",
-    background:
-      "linear-gradient(135deg,#dbeafe,#f3e8ff)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "35px",
-  },
-
-  title: {
-    margin: "0 0 10px",
-    fontSize: "30px",
-    fontWeight: "900",
-    color: "#0f172a",
-  },
-
-  subtitle: {
-    margin: 0,
-    color: "#64748b",
-    fontSize: "14px",
-    lineHeight: "1.6",
-  },
-
-  email: {
-    marginTop: "8px",
-    marginBottom: "30px",
-    color: "#2563eb",
-    fontSize: "14px",
-    fontWeight: "800",
-    wordBreak: "break-word",
-    overflowWrap: "anywhere",
-  },
-
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "14px",
-  },
-
-  label: {
-    textAlign: "left",
-    fontSize: "13px",
-    fontWeight: "700",
-    color: "#334155",
-  },
-
-  otpInput: {
-    width: "100%",
-    boxSizing: "border-box",
-    padding: "16px 12px",
-    borderRadius: "14px",
-    border:
-      "1px solid #cbd5e1",
-    background: "#f8fafc",
-    outline: "none",
-    textAlign: "center",
-    letterSpacing: "10px",
-    fontSize: "26px",
-    fontWeight: "900",
-    color: "#0f172a",
-  },
-
-  verifyButton: {
-    width: "100%",
-    border: "none",
-    borderRadius: "14px",
-    padding: "15px",
-    background:
-      "linear-gradient(135deg,#2563eb,#7c3aed)",
-    color: "white",
-    fontSize: "15px",
-    fontWeight: "800",
-    boxShadow:
-      "0 10px 25px rgba(37,99,235,0.22)",
-  },
-
-  error: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "7px",
-    padding: "11px 13px",
-    borderRadius: "10px",
-    background: "#fef2f2",
-    color: "#b91c1c",
-    fontSize: "13px",
-    fontWeight: "600",
-    textAlign: "left",
-  },
-
-  success: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "7px",
-    padding: "11px 13px",
-    borderRadius: "10px",
-    background: "#f0fdf4",
-    color: "#15803d",
-    fontSize: "13px",
-    fontWeight: "600",
-    textAlign: "left",
-  },
-
-  resendArea: {
-    marginTop: "22px",
-  },
-
-  timerText: {
-    margin: 0,
-    color: "#64748b",
-    fontSize: "13px",
-  },
-
-  resendButton: {
-    border: "none",
-    background: "transparent",
-    color: "#2563eb",
-    fontWeight: "800",
-    cursor: "pointer",
-    fontSize: "13px",
-  },
-
-  backButton: {
-    marginTop: "18px",
-    border: "none",
-    background: "transparent",
-    color: "#64748b",
-    cursor: "pointer",
-    fontSize: "13px",
-    fontWeight: "700",
-  },
-
-  info: {
-    marginTop: "25px",
-    padding: "12px",
-    borderRadius: "12px",
-    background: "#eff6ff",
-    color: "#64748b",
-    fontSize: "11px",
-    lineHeight: "1.6",
-  },
 };
 
 export default OTP;
