@@ -22,6 +22,7 @@ import Progress from "./pages/Progress";
 import Articles from "./pages/Articles";
 import Community from "./pages/Community";
 import Contact from "./pages/Contact";
+import Profile from "./pages/profile";
 
 // AI Mental Health Assessment
 import Assessment from "./pages/Assessment";
@@ -112,6 +113,9 @@ function App() {
         <Route path="/articles" element={<Articles />} />
         <Route path="/community" element={<Community />} />
         <Route path="/contact" element={<Contact />} />
+
+        {/* ================= USER PROFILE ================= */}
+        <Route path="/profile" element={<Profile />} />
 
         {/* ================= AUTHENTICATION ================= */}
         <Route path="/login" element={<Login />} />
