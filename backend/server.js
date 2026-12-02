@@ -1,3 +1,6 @@
+import dns from "node:dns";
+dns.setDefaultResultOrder("ipv4first");
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -31,14 +34,8 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
       console.log("CORS blocked origin:", origin);
       return callback(new Error("Not allowed by CORS"));
     },
@@ -95,6 +92,10 @@ console.log(
   "GEMINI_API_KEY:",
   process.env.GEMINI_API_KEY ? "Loaded" : "Missing"
 );
+console.log(
+  "BREVO_API_KEY:",
+  process.env.BREVO_API_KEY ? "Loaded" : "Missing"
+);
 console.log("EMAIL_USER:", process.env.EMAIL_USER ? "Loaded" : "Missing");
 console.log("EMAIL_PASS:", process.env.EMAIL_PASS ? "Loaded" : "Missing");
 console.log(
@@ -104,12 +105,11 @@ console.log(
 console.log("PORT:", PORT);
 
 /* =========================================================
-   EMAIL CONFIGURATION (RENDER & IPv4 SAFE)
+   EMAIL CONFIGURATION (BREVO HTTPS API + IPv4 SMTP FALLBACK)
 ========================================================= */
 
 const createTransporter = () => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.warn("⚠️ Email credentials are missing.");
     return null;
   }
 
@@ -117,7 +117,7 @@ const createTransporter = () => {
     host: "smtp.gmail.com",
     port: 465,
     secure: true,
-    family: 4, // Forces IPv4 to prevent Render SMTP timeouts
+    family: 4,
     auth: {
       user: process.env.EMAIL_USER.trim(),
       pass: process.env.EMAIL_PASS.replace(/\s+/g, ""),
@@ -130,23 +130,77 @@ const createTransporter = () => {
 
 const transporter = createTransporter();
 
-/* =========================================================
-   NODEMAILER SMTP VERIFICATION
-========================================================= */
-
-if (transporter) {
+if (process.env.BREVO_API_KEY) {
+  console.log("✅ EMAIL READY: Using Brevo HTTPS API (Port 443)");
+} else if (transporter) {
   transporter.verify((error) => {
     if (error) {
-      console.error("❌ NODEMAILER SMTP ERROR:");
-      console.error(error);
+      console.error("❌ NODEMAILER SMTP ERROR:", error.message);
     } else {
-      console.log("✅ NODEMAILER SMTP READY");
+      console.log("✅ NODEMAILER IPv4 SMTP READY");
     }
   });
+} else {
+  console.warn("⚠️ No email provider configured (Set BREVO_API_KEY or EMAIL_USER/EMAIL_PASS).");
 }
 
+const sendEmail = async ({ to, subject, html, text, replyTo }) => {
+  const senderEmail = (
+    process.env.EMAIL_USER || "swastprova@gmail.com"
+  ).trim();
+
+  // 1. Primary: Brevo HTTPS API (Bypasses Render SMTP port blocks completely)
+  if (process.env.BREVO_API_KEY) {
+    const payload = {
+      sender: { name: "SWASTPROVA", email: senderEmail },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html || `<p>${text || ""}</p>`,
+    };
+
+    if (replyTo) {
+      payload.replyTo = { email: replyTo };
+    }
+
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": process.env.BREVO_API_KEY.trim(),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Brevo API Error (${response.status}): ${errText}`);
+    }
+
+    return true;
+  }
+
+  // 2. Fallback: IPv4 Gmail SMTP via Nodemailer
+  if (!transporter) {
+    throw new Error(
+      "Email service not configured. Add BREVO_API_KEY or EMAIL_USER/EMAIL_PASS."
+    );
+  }
+
+  await transporter.sendMail({
+    from: senderEmail,
+    to,
+    replyTo,
+    subject,
+    text,
+    html,
+  });
+
+  return true;
+};
+
 /* =========================================================
-   HELPERS
+   HELPERS & OTP STORAGE
 ========================================================= */
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -158,10 +212,6 @@ const generateOTP = () => {
 const getAdminEmail = () => {
   return process.env.ADMIN_EMAIL || "swastprova@gmail.com";
 };
-
-/* =========================================================
-   OTP STORAGE
-========================================================= */
 
 const loginOTPs = new Map();
 const registerOTPs = new Map();
@@ -210,13 +260,6 @@ app.post("/login", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const otp = generateOTP();
 
     loginOTPs.set(normalizedEmail, {
@@ -224,11 +267,10 @@ app.post("/login", async (req, res) => {
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER.trim(),
+    await sendEmail({
       to: normalizedEmail,
       subject: "SWASTPROVA Login OTP",
-      text: `Your SWASTPROVA login OTP is: ${otp}\n\nThis OTP is valid for 5 minutes.\n\nSWASTPROVA Team`,
+      text: `Your SWASTPROVA login OTP is: ${otp}\n\nThis OTP is valid for 5 minutes.\n\nIf you did not request this login, please ignore this email.\n\nSWASTPROVA Team`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:30px;border:1px solid #ddd;border-radius:12px;">
           <h2>SWASTPROVA Login</h2>
@@ -252,6 +294,7 @@ app.post("/login", async (req, res) => {
     });
   } catch (error) {
     console.error("LOGIN OTP ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to send login OTP",
@@ -304,10 +347,13 @@ app.post("/login/verify-otp", async (req, res) => {
     return res.json({
       success: true,
       message: "Login successful",
-      user: { email: normalizedEmail },
+      user: {
+        email: normalizedEmail,
+      },
     });
   } catch (error) {
     console.error("VERIFY LOGIN OTP ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to verify OTP",
@@ -339,13 +385,6 @@ app.post("/login/resend-otp", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const otp = generateOTP();
 
     loginOTPs.set(normalizedEmail, {
@@ -353,8 +392,7 @@ app.post("/login/resend-otp", async (req, res) => {
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER.trim(),
+    await sendEmail({
       to: normalizedEmail,
       subject: "SWASTPROVA New Login OTP",
       text: `Your new SWASTPROVA login OTP is: ${otp}\n\nThis OTP is valid for 5 minutes.\n\nSWASTPROVA Team`,
@@ -376,6 +414,7 @@ app.post("/login/resend-otp", async (req, res) => {
     });
   } catch (error) {
     console.error("RESEND LOGIN OTP ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to resend login OTP",
@@ -416,13 +455,6 @@ app.post("/register/send-otp", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const otp = generateOTP();
 
     registerOTPs.set(normalizedEmail, {
@@ -433,11 +465,10 @@ app.post("/register/send-otp", async (req, res) => {
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER.trim(),
+    await sendEmail({
       to: normalizedEmail,
       subject: "SWASTPROVA Registration OTP",
-      text: `Hello ${name},\n\nYour SWASTPROVA registration OTP is: ${otp}\n\nThis OTP is valid for 5 minutes.\n\nSWASTPROVA Team`,
+      text: `Hello ${name},\n\nYour SWASTPROVA registration OTP is: ${otp}\n\nThis OTP is valid for 5 minutes.\n\nIf you did not request this registration, please ignore this email.\n\nSWASTPROVA Team`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:30px;border:1px solid #ddd;border-radius:12px;">
           <h2>Welcome to SWASTPROVA</h2>
@@ -462,6 +493,7 @@ app.post("/register/send-otp", async (req, res) => {
     });
   } catch (error) {
     console.error("REGISTER SEND OTP ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to send registration OTP",
@@ -523,6 +555,7 @@ app.post("/register/verify-otp", async (req, res) => {
     });
   } catch (error) {
     console.error("REGISTER VERIFY OTP ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to verify registration OTP",
@@ -554,13 +587,6 @@ app.post("/register/resend-otp", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const oldRecord = registerOTPs.get(normalizedEmail);
     const userName = name || oldRecord?.name || "User";
     const userPassword = password || oldRecord?.password || "";
@@ -575,8 +601,7 @@ app.post("/register/resend-otp", async (req, res) => {
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER.trim(),
+    await sendEmail({
       to: normalizedEmail,
       subject: "SWASTPROVA New Registration OTP",
       text: `Your new SWASTPROVA registration OTP is: ${otp}\n\nThis OTP is valid for 5 minutes.\n\nSWASTPROVA Team`,
@@ -598,6 +623,7 @@ app.post("/register/resend-otp", async (req, res) => {
     });
   } catch (error) {
     console.error("REGISTER RESEND OTP ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to resend registration OTP",
@@ -629,17 +655,9 @@ app.post("/contact", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const adminEmail = getAdminEmail();
 
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER.trim(),
+    await sendEmail({
       to: adminEmail,
       replyTo: normalizedEmail,
       subject: subject || `SWASTPROVA Contact Message from ${name}`,
@@ -665,6 +683,7 @@ app.post("/contact", async (req, res) => {
     });
   } catch (error) {
     console.error("CONTACT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to send message",
@@ -696,19 +715,11 @@ app.post("/connect-mentor", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const adminEmail = getAdminEmail();
     const emailTasks = [];
 
     emailTasks.push(
-      transporter.sendMail({
-        from: process.env.EMAIL_USER.trim(),
+      sendEmail({
         to: adminEmail,
         replyTo: normalizedEmail,
         subject: `New Mentor Connection Request - ${name}`,
@@ -729,8 +740,7 @@ app.post("/connect-mentor", async (req, res) => {
 
     if (mentorEmail && emailRegex.test(mentorEmail.trim())) {
       emailTasks.push(
-        transporter.sendMail({
-          from: process.env.EMAIL_USER.trim(),
+        sendEmail({
           to: mentorEmail.trim(),
           replyTo: normalizedEmail,
           subject: `New Connection Request from ${name}`,
@@ -751,8 +761,7 @@ app.post("/connect-mentor", async (req, res) => {
     }
 
     emailTasks.push(
-      transporter.sendMail({
-        from: process.env.EMAIL_USER.trim(),
+      sendEmail({
         to: normalizedEmail,
         subject: "SWASTPROVA Mentor Connection Request Received",
         html: `
@@ -778,6 +787,7 @@ app.post("/connect-mentor", async (req, res) => {
     });
   } catch (error) {
     console.error("CONNECT MENTOR ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to send mentor connection request",
@@ -877,6 +887,7 @@ app.post("/assessment/analyze", async (req, res) => {
     });
   } catch (error) {
     console.error("❌ ASSESSMENT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to analyze assessment",
@@ -913,9 +924,11 @@ app.post("/api/voice-assessment", upload.single("audio"), async (req, res) => {
     console.log("Audio size:", req.file.size, "bytes");
 
     let mimeType = req.file.mimetype;
+
     if (mimeType.includes(";")) {
       mimeType = mimeType.split(";")[0].trim();
     }
+
     mimeType = mimeType.toLowerCase();
 
     const supportedAudioTypes = [
@@ -967,6 +980,7 @@ app.post("/api/voice-assessment", upload.single("audio"), async (req, res) => {
     });
   } catch (error) {
     console.error("❌ VOICE ASSESSMENT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to analyze voice assessment.",
@@ -1000,6 +1014,7 @@ app.post("/chat", async (req, res) => {
     });
   } catch (error) {
     console.error("CHAT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to process chat",
@@ -1068,17 +1083,9 @@ app.post("/book-appointment", async (req, res) => {
       });
     }
 
-    if (!transporter) {
-      return res.status(500).json({
-        success: false,
-        message: "Email service is not configured",
-      });
-    }
-
     const adminEmail = getAdminEmail();
 
     const adminMail = {
-      from: process.env.EMAIL_USER.trim(),
       to: adminEmail,
       replyTo: normalizedCustomerEmail,
       subject: `New Session Booking - ${providerName}`,
@@ -1105,7 +1112,6 @@ app.post("/book-appointment", async (req, res) => {
     };
 
     const providerMail = {
-      from: process.env.EMAIL_USER.trim(),
       to: normalizedProviderEmail,
       replyTo: normalizedCustomerEmail,
       subject: `New Session Request from ${customerName}`,
@@ -1130,7 +1136,6 @@ app.post("/book-appointment", async (req, res) => {
     };
 
     const customerMail = {
-      from: process.env.EMAIL_USER.trim(),
       to: normalizedCustomerEmail,
       subject: "SWASTPROVA Session Request Received",
       html: `
@@ -1155,9 +1160,9 @@ app.post("/book-appointment", async (req, res) => {
     };
 
     await Promise.all([
-      transporter.sendMail(adminMail),
-      transporter.sendMail(providerMail),
-      transporter.sendMail(customerMail),
+      sendEmail(adminMail),
+      sendEmail(providerMail),
+      sendEmail(customerMail),
     ]);
 
     console.log("Booking emails sent successfully");
@@ -1169,6 +1174,7 @@ app.post("/book-appointment", async (req, res) => {
     });
   } catch (error) {
     console.error("BOOK APPOINTMENT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to process session booking",
