@@ -49,8 +49,9 @@ import OTP from "./pages/OTP";
 import MentorRegister from "./pages/MentorRegister";
 import PsychologistRegister from "./pages/PsychologistRegister";
 
-// Booking
+// Booking & Appointment-Verified Voice/Video Call
 import BookSession from "./pages/BookSession";
+import LiveSupportCall from "./pages/LiveSupportCall";
 
 // Admin
 import AdminDashboard from "./pages/AdminDashboard";
@@ -129,8 +130,9 @@ function App() {
           element={<PsychologistRegister />}
         />
 
-        {/* ================= BOOKING ================= */}
+        {/* ================= BOOKING & MY SESSIONS ================= */}
         <Route path="/book-session" element={<BookSession />} />
+        <Route path="/my-sessions" element={<LiveSupportCall />} />
 
         {/* ================= ADMIN DASHBOARD ================= */}
         <Route path="/admin-dashboard" element={<AdminDashboard />} />

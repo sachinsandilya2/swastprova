@@ -15,9 +15,11 @@ import { auth, db } from "../firebase";
 
 const INITIAL_PROFILE = {
   fullName: "",
+  gender: "",
   age: "",
   dob: "",
   institute: "",
+  nearCity: "",
   address: "",
   bio: "",
   photoURL: "",
@@ -25,6 +27,7 @@ const INITIAL_PROFILE = {
   github: "",
   instagram: "",
   website: "",
+  customFields: [], // [{ label: "Phone", value: "..." }]
 };
 
 export default function Profile() {
@@ -86,9 +89,11 @@ export default function Profile() {
           setProfile({
             fullName:
               savedData.fullName || user.displayName || "Swastprova Member",
+            gender: savedData.gender || "",
             age: savedData.age || "",
             dob: savedData.dob || "",
             institute: savedData.institute || "",
+            nearCity: savedData.nearCity || "",
             address: savedData.address || "",
             bio: savedData.bio || "",
             photoURL: savedData.photoURL || user.photoURL || "",
@@ -96,6 +101,9 @@ export default function Profile() {
             github: savedData.github || "",
             instagram: savedData.instagram || "",
             website: savedData.website || "",
+            customFields: Array.isArray(savedData.customFields)
+              ? savedData.customFields
+              : [],
           });
 
           // If new user hasn't filled profile details yet, open edit mode automatically
@@ -136,7 +144,7 @@ export default function Profile() {
     };
   }, [user, userDocRef]);
 
-  // Auto-calculate age if DOB changes and age is empty
+  // Auto-calculate age if DOB changes
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -160,6 +168,29 @@ export default function Profile() {
 
       return updated;
     });
+  };
+
+  // Dynamic "Add Custom Field" handlers
+  const handleAddCustomField = () => {
+    setProfile((prev) => ({
+      ...prev,
+      customFields: [...prev.customFields, { label: "", value: "" }],
+    }));
+  };
+
+  const handleCustomFieldChange = (index, key, val) => {
+    setProfile((prev) => {
+      const updated = [...prev.customFields];
+      updated[index] = { ...updated[index], [key]: val };
+      return { ...prev, customFields: updated };
+    });
+  };
+
+  const handleRemoveCustomField = (index) => {
+    setProfile((prev) => ({
+      ...prev,
+      customFields: prev.customFields.filter((_, idx) => idx !== index),
+    }));
   };
 
   // Handle Photo Selection (Compressed Data URL for instant Firestore save)
@@ -212,6 +243,12 @@ export default function Profile() {
       setSaving(true);
 
       const cleanName = profile.fullName.trim() || "Swastprova Member";
+      const cleanCustomFields = profile.customFields
+        .map((f) => ({
+          label: f.label.trim(),
+          value: f.value.trim(),
+        }))
+        .filter((f) => f.label && f.value);
 
       if (auth.currentUser && cleanName !== auth.currentUser.displayName) {
         await updateProfile(auth.currentUser, { displayName: cleanName });
@@ -223,9 +260,11 @@ export default function Profile() {
           userId: user.uid,
           email: user.email || "",
           fullName: cleanName,
+          gender: profile.gender,
           age: profile.age.trim(),
           dob: profile.dob,
           institute: profile.institute.trim(),
+          nearCity: profile.nearCity.trim(),
           address: profile.address.trim(),
           bio: profile.bio.trim(),
           photoURL: profile.photoURL,
@@ -233,12 +272,17 @@ export default function Profile() {
           github: profile.github.trim(),
           instagram: profile.instagram.trim(),
           website: profile.website.trim(),
+          customFields: cleanCustomFields,
           updatedAt: serverTimestamp(),
         },
         { merge: true }
       );
 
-      setProfile((prev) => ({ ...prev, fullName: cleanName }));
+      setProfile((prev) => ({
+        ...prev,
+        fullName: cleanName,
+        customFields: cleanCustomFields,
+      }));
       setEditing(false);
       showBanner("success", "Your profile has been updated successfully.");
     } catch (err) {
@@ -268,6 +312,13 @@ export default function Profile() {
     return url.startsWith("http://") || url.startsWith("https://")
       ? url
       : `https://${url}`;
+  };
+
+  const formatGenderLabel = (g) => {
+    if (g === "male") return "Male";
+    if (g === "female") return "Female";
+    if (g === "other") return "Other";
+    return "Not selected";
   };
 
   if (authLoading || loading) {
@@ -399,6 +450,19 @@ export default function Profile() {
             <h2>{profile.fullName || "Swastprova Member"}</h2>
             <p className="sp-user-email">{user.email}</p>
 
+            {(profile.nearCity || profile.gender) && (
+              <div className="sp-badge-row">
+                {profile.gender && (
+                  <span className="sp-mini-badge">
+                    {formatGenderLabel(profile.gender)}
+                  </span>
+                )}
+                {profile.nearCity && (
+                  <span className="sp-mini-badge">📍 {profile.nearCity}</span>
+                )}
+              </div>
+            )}
+
             {profile.institute && (
               <p className="sp-user-inst">{profile.institute}</p>
             )}
@@ -477,6 +541,11 @@ export default function Profile() {
                 </div>
 
                 <div className="sp-info-row">
+                  <span>Gender (For Same-Gender Call Match)</span>
+                  <strong>{formatGenderLabel(profile.gender)}</strong>
+                </div>
+
+                <div className="sp-info-row">
                   <span>Email Address</span>
                   <strong>{user.email || "Not available"}</strong>
                 </div>
@@ -498,12 +567,41 @@ export default function Profile() {
                   <strong>{profile.institute || "Not added"}</strong>
                 </div>
 
-                <div className="sp-info-row last">
+                <div className="sp-info-row">
+                  <span>Near City</span>
+                  <strong>{profile.nearCity || "Not added"}</strong>
+                </div>
+
+                <div
+                  className={`sp-info-row ${
+                    profile.customFields.length === 0 ? "last" : ""
+                  }`}
+                >
                   <span>Address</span>
                   <strong>{profile.address || "Not added"}</strong>
                 </div>
 
+                {/* EXTRA CUSTOM FIELDS IN READ-ONLY VIEW */}
+                {profile.customFields.map((item, idx) => (
+                  <div
+                    key={`${item.label}-${idx}`}
+                    className={`sp-info-row ${
+                      idx === profile.customFields.length - 1 ? "last" : ""
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <strong>{item.value}</strong>
+                  </div>
+                ))}
+
                 <div className="sp-quick-nav-row">
+                  <button
+                    type="button"
+                    className="sp-btn-primary"
+                    onClick={() => navigate("/my-sessions")}
+                  >
+                    My Booked Sessions (Call) →
+                  </button>
                   <button
                     type="button"
                     className="sp-btn-secondary"
@@ -538,15 +636,20 @@ export default function Profile() {
                   </div>
 
                   <div className="sp-field">
-                    <label htmlFor="prof-institute">Institute / College</label>
-                    <input
-                      id="prof-institute"
-                      type="text"
-                      name="institute"
-                      value={profile.institute}
+                    <label htmlFor="prof-gender">
+                      Gender (Same-Gender Support Match)
+                    </label>
+                    <select
+                      id="prof-gender"
+                      name="gender"
+                      value={profile.gender}
                       onChange={handleChange}
-                      placeholder="e.g. LNMCBM, Muzaffarpur"
-                    />
+                    >
+                      <option value="">Select Gender</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
                   </div>
                 </div>
 
@@ -577,15 +680,41 @@ export default function Profile() {
                   </div>
                 </div>
 
+                <div className="sp-grid-2">
+                  <div className="sp-field">
+                    <label htmlFor="prof-institute">Institute / College</label>
+                    <input
+                      id="prof-institute"
+                      type="text"
+                      name="institute"
+                      value={profile.institute}
+                      onChange={handleChange}
+                      placeholder="e.g. LNMCBM, Muzaffarpur"
+                    />
+                  </div>
+
+                  <div className="sp-field">
+                    <label htmlFor="prof-nearCity">Near City</label>
+                    <input
+                      id="prof-nearCity"
+                      type="text"
+                      name="nearCity"
+                      value={profile.nearCity}
+                      onChange={handleChange}
+                      placeholder="e.g. Muzaffarpur, Patna, Delhi"
+                    />
+                  </div>
+                </div>
+
                 <div className="sp-field">
-                  <label htmlFor="prof-address">Address</label>
+                  <label htmlFor="prof-address">Full Address</label>
                   <input
                     id="prof-address"
                     type="text"
                     name="address"
                     value={profile.address}
                     onChange={handleChange}
-                    placeholder="City, District, State"
+                    placeholder="Area, District, State"
                   />
                 </div>
 
@@ -599,6 +728,68 @@ export default function Profile() {
                     onChange={handleChange}
                     placeholder="A short line about yourself, goals, or interests..."
                   />
+                </div>
+
+                {/* DYNAMIC ADD EXTRA DETAILS SECTION */}
+                <div className="sp-custom-section">
+                  <div className="sp-custom-head">
+                    <span className="sp-kicker">
+                      ADDITIONAL DETAILS (PHONE, LANGUAGE, EMERGENCY CONTACT)
+                    </span>
+                    <button
+                      type="button"
+                      className="sp-btn-add-field"
+                      onClick={handleAddCustomField}
+                    >
+                      + Add Detail
+                    </button>
+                  </div>
+
+                  {profile.customFields.length === 0 ? (
+                    <p className="sp-muted-sm">
+                      Click &ldquo;+ Add Detail&rdquo; to add extra information
+                      like Phone Number, Preferred Language, or Emergency Contact.
+                    </p>
+                  ) : (
+                    <div className="sp-custom-list">
+                      {profile.customFields.map((item, idx) => (
+                        <div key={idx} className="sp-custom-row">
+                          <input
+                            type="text"
+                            placeholder="Field Name (e.g. Phone)"
+                            value={item.label}
+                            onChange={(e) =>
+                              handleCustomFieldChange(
+                                idx,
+                                "label",
+                                e.target.value
+                              )
+                            }
+                          />
+                          <input
+                            type="text"
+                            placeholder="Value (e.g. +91 98765...)"
+                            value={item.value}
+                            onChange={(e) =>
+                              handleCustomFieldChange(
+                                idx,
+                                "value",
+                                e.target.value
+                              )
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="sp-btn-remove-field"
+                            onClick={() => handleRemoveCustomField(idx)}
+                            title="Remove field"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="sp-social-inputs">
@@ -886,8 +1077,25 @@ function ProfileStyles() {
         word-break: break-all;
       }
 
+      .sp-badge-row {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .sp-mini-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background-color: #e6efe9;
+        color: #183f39;
+        font-size: 0.76rem;
+        font-weight: 700;
+      }
+
       .sp-user-inst {
-        margin-top: 6px;
+        margin-top: 8px;
         font-size: 0.86rem;
         font-weight: 600;
         color: #183f39;
@@ -1039,6 +1247,7 @@ function ProfileStyles() {
       }
 
       .sp-field input,
+      .sp-field select,
       .sp-field textarea {
         width: 100%;
         padding: 11px 13px;
@@ -1049,12 +1258,77 @@ function ProfileStyles() {
         color: #1c2523;
         outline: none;
         font-family: inherit;
+        box-sizing: border-box;
       }
 
       .sp-field input:focus,
+      .sp-field select:focus,
       .sp-field textarea:focus {
         border-color: #183f39;
         background-color: #ffffff;
+      }
+
+      /* CUSTOM ADD FIELDS */
+      .sp-custom-section {
+        padding-top: 12px;
+        border-top: 1px solid #eeece6;
+      }
+
+      .sp-custom-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .sp-btn-add-field {
+        padding: 6px 13px;
+        border-radius: 8px;
+        border: 1px solid #183f39;
+        background-color: #e6efe9;
+        color: #183f39;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .sp-btn-add-field:hover {
+        background-color: #183f39;
+        color: #ffffff;
+      }
+
+      .sp-custom-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .sp-custom-row {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr auto;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .sp-custom-row input {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #cbd5cf;
+        background-color: #faf9f6;
+        font-size: 0.9rem;
+        color: #1c2523;
+      }
+
+      .sp-btn-remove-field {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #fecaca;
+        background-color: #fef2f2;
+        color: #b91c1c;
+        font-weight: 700;
+        cursor: pointer;
       }
 
       .sp-social-inputs {
@@ -1128,6 +1402,10 @@ function ProfileStyles() {
           grid-template-columns: 1fr;
         }
 
+        .sp-custom-row {
+          grid-template-columns: 1fr;
+        }
+
         .sp-info-row {
           flex-direction: column;
           gap: 4px;
@@ -1144,5 +1422,4 @@ function ProfileStyles() {
       }
     `}</style>
   );
-
 }

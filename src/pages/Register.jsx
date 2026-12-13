@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { auth } from "../firebase";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { auth, db } from "../firebase";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "https://swastprova-2.onrender.com";
+
+const ADMIN_EMAIL = "swastprova@gmail.com";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -12,6 +15,9 @@ const Register = () => {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    age: "",
+    gender: "male",
+    nearCity: "",
     password: "",
     confirmPassword: "",
   });
@@ -40,10 +46,13 @@ const Register = () => {
     setError("");
     setMessage("");
 
-    const { name, email, password, confirmPassword } = formData;
+    const { name, email, age, gender, nearCity, password, confirmPassword } =
+      formData;
 
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
+    const cleanCity = nearCity.trim();
+    const numericAge = Number(age);
 
     // Validation
     if (!cleanName) {
@@ -53,6 +62,16 @@ const Register = () => {
 
     if (!cleanEmail) {
       setError("Please enter your email address.");
+      return;
+    }
+
+    if (!age.toString().trim() || Number.isNaN(numericAge) || numericAge < 10 || numericAge > 110) {
+      setError("Please enter a valid age between 10 and 110.");
+      return;
+    }
+
+    if (!cleanCity) {
+      setError("Please enter your city or nearest town.");
       return;
     }
 
@@ -84,20 +103,40 @@ const Register = () => {
 
       const user = userCredential.user;
 
-      // 2. Save User Name in Firebase Profile
+      // 2. Save User Name in Firebase Auth Profile
       await updateProfile(user, {
         displayName: cleanName,
       });
 
-      // 3. Send Backend Verification OTP
+      // 3. Save User Profile (Age, Gender, City) in Firestore
+      await setDoc(
+        doc(db, "users", user.uid),
+        {
+          uid: user.uid,
+          fullName: cleanName,
+          email: cleanEmail,
+          age: String(numericAge),
+          gender,
+          nearCity: cleanCity,
+          role: "member",
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      // 4. Send Backend Verification OTP + Notify swastprova@gmail.com
       const response = await fetch(`${API_URL}/register/send-otp`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          adminEmail: ADMIN_EMAIL,
           name: cleanName,
           email: cleanEmail,
+          age: String(numericAge),
+          gender,
+          nearCity: cleanCity,
           password,
         }),
       });
@@ -115,12 +154,15 @@ const Register = () => {
         throw new Error(data.message || "Unable to send OTP.");
       }
 
-      // 4. Save Temporary Registration Data
+      // 5. Save Temporary Registration Data
       sessionStorage.setItem(
         "swastprovaRegistration",
         JSON.stringify({
           name: cleanName,
           email: cleanEmail,
+          age: String(numericAge),
+          gender,
+          nearCity: cleanCity,
           password,
           firebaseUid: user.uid,
         })
@@ -129,7 +171,7 @@ const Register = () => {
       sessionStorage.setItem("swastprovaOTPEmail", cleanEmail);
       sessionStorage.setItem("swastprovaFirebaseUid", user.uid);
 
-      // 5. Success Feedback & Redirect to OTP Page
+      // 6. Success Feedback & Redirect to OTP Page
       setMessage(
         "Account created successfully. OTP has been sent to your email."
       );
@@ -174,8 +216,8 @@ const Register = () => {
 
           <p className="sp-reg-lead">
             Create your free Swastprova account to save your AI reflections,
-            track your well-being progress, and connect with mentors or
-            psychologists.
+            track your well-being progress, and connect with same-gender
+            mentors or psychologists in your city.
           </p>
 
           <div className="sp-reg-quote">
@@ -187,8 +229,8 @@ const Register = () => {
 
           <div className="sp-reg-pillars">
             <span>✓ Private &amp; Secure</span>
-            <span>✓ OTP Verified</span>
-            <span>✓ Student-First Care</span>
+            <span>✓ Same-Gender Match</span>
+            <span>✓ Local &amp; Online Care</span>
           </div>
         </div>
 
@@ -205,7 +247,7 @@ const Register = () => {
           <form onSubmit={handleSubmit} className="sp-reg-auth-form">
             {/* FULL NAME */}
             <div className="sp-field">
-              <label htmlFor="reg-name">Full Name</label>
+              <label htmlFor="reg-name">Full Name (or Alias)</label>
               <div className="sp-input-box">
                 <input
                   id="reg-name"
@@ -231,6 +273,55 @@ const Register = () => {
                   value={formData.email}
                   onChange={handleChange}
                   autoComplete="email"
+                />
+              </div>
+            </div>
+
+            {/* AGE & GENDER */}
+            <div className="sp-grid-2">
+              <div className="sp-field">
+                <label htmlFor="reg-age">Your Age</label>
+                <div className="sp-input-box">
+                  <input
+                    id="reg-age"
+                    type="number"
+                    name="age"
+                    min="10"
+                    max="110"
+                    placeholder="e.g. 21"
+                    value={formData.age}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+
+              <div className="sp-field">
+                <label htmlFor="reg-gender">Gender</label>
+                <div className="sp-input-box">
+                  <select
+                    id="reg-gender"
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleChange}
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* CITY / NEAREST TOWN */}
+            <div className="sp-field">
+              <label htmlFor="reg-city">Your City / Nearest Town</label>
+              <div className="sp-input-box">
+                <input
+                  id="reg-city"
+                  type="text"
+                  name="nearCity"
+                  placeholder="e.g. Patna, Muzaffarpur, Darbhanga, Delhi..."
+                  value={formData.nearCity}
+                  onChange={handleChange}
                 />
               </div>
             </div>
@@ -420,7 +511,7 @@ const Register = () => {
 
         /* RIGHT FORM CARD */
         .sp-reg-auth-card {
-          padding: 42px;
+          padding: 36px 42px;
           display: flex;
           flex-direction: column;
           justify-content: center;
@@ -437,7 +528,7 @@ const Register = () => {
         }
 
         .sp-reg-auth-header {
-          margin-bottom: 22px;
+          margin-bottom: 20px;
         }
 
         .sp-reg-auth-header h2 {
@@ -455,17 +546,23 @@ const Register = () => {
         .sp-reg-auth-form {
           display: flex;
           flex-direction: column;
-          gap: 15px;
+          gap: 14px;
+        }
+
+        .sp-grid-2 {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
         }
 
         .sp-field {
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 5px;
         }
 
         .sp-field label {
-          font-size: 0.85rem;
+          font-size: 0.84rem;
           font-weight: 600;
           color: #1c2523;
         }
@@ -485,15 +582,17 @@ const Register = () => {
           box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
         }
 
-        .sp-input-box input {
+        .sp-input-box input,
+        .sp-input-box select {
           flex: 1;
           min-width: 0;
           border: none;
           outline: none;
           background: transparent;
-          padding: 12px 14px;
-          font-size: 0.95rem;
+          padding: 11px 13px;
+          font-size: 0.94rem;
           color: #1c2523;
+          font-family: inherit;
         }
 
         .sp-toggle-pass {
@@ -550,8 +649,8 @@ const Register = () => {
         }
 
         .sp-reg-auth-footer {
-          margin-top: 22px;
-          padding-top: 16px;
+          margin-top: 20px;
+          padding-top: 14px;
           border-top: 1px solid #eeece6;
           text-align: center;
           font-size: 0.9rem;
@@ -570,7 +669,7 @@ const Register = () => {
         }
 
         .sp-otp-note {
-          margin-top: 14px;
+          margin-top: 12px;
           padding: 10px 12px;
           border-radius: 8px;
           background-color: #f3f1ec;
@@ -597,6 +696,12 @@ const Register = () => {
 
           .sp-reg-auth-card {
             padding: 32px 24px;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .sp-grid-2 {
+            grid-template-columns: 1fr;
           }
         }
       `}</style>

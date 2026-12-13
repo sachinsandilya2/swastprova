@@ -141,7 +141,9 @@ if (process.env.BREVO_API_KEY) {
     }
   });
 } else {
-  console.warn("⚠️ No email provider configured (Set BREVO_API_KEY or EMAIL_USER/EMAIL_PASS).");
+  console.warn(
+    "⚠️ No email provider configured (Set BREVO_API_KEY or EMAIL_USER/EMAIL_PASS)."
+  );
 }
 
 const sendEmail = async ({ to, subject, html, text, replyTo }) => {
@@ -209,8 +211,11 @@ const generateOTP = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-const getAdminEmail = () => {
-  return process.env.ADMIN_EMAIL || "swastprova@gmail.com";
+const getAdminEmail = (overrideEmail) => {
+  if (overrideEmail && emailRegex.test(String(overrideEmail).trim())) {
+    return String(overrideEmail).trim().toLowerCase();
+  }
+  return (process.env.ADMIN_EMAIL || "swastprova@gmail.com").trim();
 };
 
 const loginOTPs = new Map();
@@ -423,14 +428,21 @@ app.post("/login/resend-otp", async (req, res) => {
 });
 
 /* =========================================================
-   REGISTER - SEND OTP
+   REGISTER - SEND OTP (+ ADMIN CITY & AGE REPORT)
 ========================================================= */
 
 app.post("/register/send-otp", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { adminEmail, name, email, age, gender, nearCity, password } =
+      req.body;
 
-    console.log("Register OTP request received:", { name, email });
+    console.log("Register OTP request received:", {
+      name,
+      email,
+      age,
+      gender,
+      nearCity,
+    });
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -461,10 +473,14 @@ app.post("/register/send-otp", async (req, res) => {
       otp,
       name: name.trim(),
       email: normalizedEmail,
+      age: age || "",
+      gender: gender || "",
+      nearCity: nearCity || "",
       password,
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
+    // 1. Send OTP to the user
     await sendEmail({
       to: normalizedEmail,
       subject: "SWASTPROVA Registration OTP",
@@ -484,6 +500,34 @@ app.post("/register/send-otp", async (req, res) => {
         </div>
       `,
     });
+
+    // 2. Notify swastprova@gmail.com about new user's city, age & gender
+    const adminTarget = getAdminEmail(adminEmail);
+    try {
+      await sendEmail({
+        to: adminTarget,
+        replyTo: normalizedEmail,
+        subject: `[New User] ${nearCity || "City N/A"} - ${name.trim()} (Age ${age || "N/A"})`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:24px;border:1px solid #dce5e0;border-radius:12px;">
+            <h2 style="color:#183f39;margin-top:0;">New User Joined SWASTPROVA</h2>
+            <p>A new member just registered on the platform. Here are their city and profile details:</p>
+            <hr style="border:none;border-top:1px solid #e5ece8;" />
+            <p><strong>Full Name:</strong> ${name.trim()}</p>
+            <p><strong>Email:</strong> ${normalizedEmail}</p>
+            <p><strong>Age:</strong> ${age || "Not provided"}</p>
+            <p><strong>Gender:</strong> ${gender ? String(gender).toUpperCase() : "Not provided"}</p>
+            <p><strong>City / Nearest Town:</strong> ${nearCity || "Not provided"}</p>
+            <p><strong>Registered At:</strong> ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>
+          </div>
+        `,
+      });
+    } catch (adminMailErr) {
+      console.warn(
+        "Admin registration alert failed (OTP still sent):",
+        adminMailErr.message
+      );
+    }
 
     console.log(`Registration OTP sent to ${normalizedEmail}`);
 
@@ -549,6 +593,9 @@ app.post("/register/verify-otp", async (req, res) => {
       user: {
         name: record.name,
         email: record.email,
+        age: record.age,
+        gender: record.gender,
+        nearCity: record.nearCity,
         password: record.password,
         verified: true,
       },
@@ -597,6 +644,9 @@ app.post("/register/resend-otp", async (req, res) => {
       otp,
       name: userName,
       email: normalizedEmail,
+      age: oldRecord?.age || "",
+      gender: oldRecord?.gender || "",
+      nearCity: oldRecord?.nearCity || "",
       password: userPassword,
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
@@ -1023,18 +1073,23 @@ app.post("/chat", async (req, res) => {
 });
 
 /* =========================================================
-   BOOK APPOINTMENT
+   BOOK APPOINTMENT (+ CITY, AGE, ONLINE/OFFLINE TRACKING)
 ========================================================= */
 
 app.post("/book-appointment", async (req, res) => {
   try {
     const {
+      adminEmail,
       customerName,
+      customerAge,
       customerEmail,
       customerPhone,
+      customerCity,
+      customerGender,
       providerName,
       providerRole,
       providerEmail,
+      sessionType,
       date,
       time,
       paymentMethod,
@@ -1044,6 +1099,9 @@ app.post("/book-appointment", async (req, res) => {
 
     console.log("Booking request received:", {
       customerName,
+      customerAge,
+      customerCity,
+      sessionType,
       customerEmail,
       providerName,
       providerEmail,
@@ -1083,30 +1141,39 @@ app.post("/book-appointment", async (req, res) => {
       });
     }
 
-    const adminEmail = getAdminEmail();
+    const adminTarget = getAdminEmail(adminEmail);
+    const modeLabel = (sessionType || "online").toUpperCase();
+    const cityLabel = customerCity || "Not specified";
 
     const adminMail = {
-      to: adminEmail,
+      to: adminTarget,
       replyTo: normalizedCustomerEmail,
-      subject: `New Session Booking - ${providerName}`,
+      subject: `[${modeLabel} Booking - ${cityLabel}] ${customerName} -> ${providerName}`,
       html: `
-        <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:20px;">
-          <h2>New SWASTPROVA Session Booking</h2>
-          <hr />
-          <h3>Customer Details</h3>
+        <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:24px;border:1px solid #dce5e0;border-radius:12px;">
+          <h2 style="color:#183f39;margin-top:0;">New SWASTPROVA Session Booking</h2>
+          <p style="background:#e6efe9;color:#183f39;padding:10px 14px;border-radius:8px;font-weight:bold;">
+            Mode: ${modeLabel} &nbsp;|&nbsp; City / Area: ${cityLabel}
+          </p>
+          <hr style="border:none;border-top:1px solid #e5ece8;" />
+          <h3>Client Details</h3>
           <p><strong>Name:</strong> ${customerName}</p>
+          <p><strong>Age:</strong> ${customerAge || "Not provided"}</p>
+          <p><strong>Gender:</strong> ${customerGender ? String(customerGender).toUpperCase() : "Not provided"}</p>
+          <p><strong>City / Location:</strong> ${cityLabel}</p>
           <p><strong>Email:</strong> ${normalizedCustomerEmail}</p>
           <p><strong>Phone:</strong> ${customerPhone}</p>
           <h3>Provider Details</h3>
           <p><strong>Name:</strong> ${providerName}</p>
           <p><strong>Role:</strong> ${providerRole || "Provider"}</p>
           <p><strong>Email:</strong> ${normalizedProviderEmail}</p>
-          <h3>Session Details</h3>
+          <h3>Session &amp; Payment Details</h3>
+          <p><strong>Session Type:</strong> ${modeLabel}</p>
           <p><strong>Date:</strong> ${date}</p>
           <p><strong>Time:</strong> ${time}</p>
           <p><strong>Payment Method:</strong> ${paymentMethod || "Not specified"}</p>
           <p><strong>Session Fee:</strong> ₹${sessionFee || "500"}</p>
-          <p><strong>Message:</strong> ${message || "No message provided"}</p>
+          <p><strong>Message / Notes:</strong> ${message || "No message provided"}</p>
         </div>
       `,
     };
@@ -1114,18 +1181,21 @@ app.post("/book-appointment", async (req, res) => {
     const providerMail = {
       to: normalizedProviderEmail,
       replyTo: normalizedCustomerEmail,
-      subject: `New Session Request from ${customerName}`,
+      subject: `New ${modeLabel} Session Request from ${customerName} (${cityLabel})`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:20px;">
           <h2>New Session Request</h2>
           <p>Hello ${providerName},</p>
-          <p>You have received a new session request through <strong>SWASTPROVA</strong>.</p>
+          <p>You have received a new <strong>${modeLabel}</strong> session request through <strong>SWASTPROVA</strong>.</p>
           <hr />
-          <h3>Customer</h3>
+          <h3>Client</h3>
           <p><strong>Name:</strong> ${customerName}</p>
+          <p><strong>Age:</strong> ${customerAge || "Not provided"}</p>
+          <p><strong>City:</strong> ${cityLabel}</p>
           <p><strong>Email:</strong> ${normalizedCustomerEmail}</p>
           <p><strong>Phone:</strong> ${customerPhone}</p>
           <h3>Session</h3>
+          <p><strong>Mode:</strong> ${modeLabel}</p>
           <p><strong>Date:</strong> ${date}</p>
           <p><strong>Time:</strong> ${time}</p>
           <p><strong>Payment:</strong> ${paymentMethod || "Not specified"}</p>
@@ -1137,16 +1207,17 @@ app.post("/book-appointment", async (req, res) => {
 
     const customerMail = {
       to: normalizedCustomerEmail,
-      subject: "SWASTPROVA Session Request Received",
+      subject: `SWASTPROVA ${modeLabel} Session Request Received`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:20px;">
           <h2>Session Request Received</h2>
           <p>Hello ${customerName},</p>
-          <p>Your session request has been successfully received.</p>
+          <p>Your <strong>${modeLabel}</strong> session request has been successfully received.</p>
           <hr />
           <h3>Session Details</h3>
           <p><strong>Provider:</strong> ${providerName}</p>
           <p><strong>Role:</strong> ${providerRole || "Provider"}</p>
+          <p><strong>City:</strong> ${cityLabel}</p>
           <p><strong>Date:</strong> ${date}</p>
           <p><strong>Time:</strong> ${time}</p>
           <p><strong>Payment Method:</strong> ${paymentMethod || "Not specified"}</p>
