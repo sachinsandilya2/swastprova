@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   signInWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
 } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
@@ -18,6 +20,64 @@ const Login = () => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  // Shared helper to save Google user in Firestore & localStorage
+  const saveGoogleUserAndRedirect = async (user) => {
+    const userRef = doc(db, "users", user.uid);
+    const userSnapshot = await getDoc(userRef);
+
+    let userData;
+
+    if (userSnapshot.exists()) {
+      userData = {
+        uid: user.uid,
+        email: user.email,
+        name: user.displayName || "",
+        photoURL: user.photoURL || "",
+        ...userSnapshot.data(),
+      };
+    } else {
+      userData = {
+        uid: user.uid,
+        email: user.email,
+        name: user.displayName || "Swastprova User",
+        fullName: user.displayName || "Swastprova User",
+        photoURL: user.photoURL || "",
+        role: "member",
+        verified: true,
+        createdAt: serverTimestamp(),
+      };
+
+      await setDoc(userRef, userData);
+    }
+
+    localStorage.setItem("swastprovaUser", JSON.stringify(userData));
+    setMessage("Instant login successful! Redirecting...");
+
+    setTimeout(() => {
+      navigate("/");
+    }, 500);
+  };
+
+  // Handle redirect result if popup was blocked and redirect fallback ran
+  useEffect(() => {
+    const handleRedirectLogin = async () => {
+      try {
+        setGoogleLoading(true);
+        const result = await getRedirectResult(auth);
+        if (result?.user) {
+          await saveGoogleUserAndRedirect(result.user);
+        }
+      } catch (err) {
+        console.error("GOOGLE REDIRECT LOGIN ERROR:", err);
+        setError(err.message || "Google sign-in failed. Please try again.");
+      } finally {
+        setGoogleLoading(false);
+      }
+    };
+
+    handleRedirectLogin();
+  }, []);
 
   // =========================
   // EMAIL LOGIN HANDLER
@@ -108,55 +168,27 @@ const Login = () => {
   };
 
   // =========================
-  // GOOGLE 1-CLICK LOGIN
+  // GOOGLE 1-CLICK LOGIN (POPUP + REDIRECT FALLBACK)
   // =========================
   const handleGoogleLogin = async () => {
     setError("");
     setMessage("");
 
+    const provider = new GoogleAuthProvider();
+
     try {
       setGoogleLoading(true);
-
-      const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-
-      const userRef = doc(db, "users", user.uid);
-      const userSnapshot = await getDoc(userRef);
-
-      let userData;
-
-      if (userSnapshot.exists()) {
-        userData = {
-          uid: user.uid,
-          email: user.email,
-          name: user.displayName || "",
-          photoURL: user.photoURL || "",
-          ...userSnapshot.data(),
-        };
-      } else {
-        userData = {
-          uid: user.uid,
-          email: user.email,
-          name: user.displayName || "Swastprova User",
-          fullName: user.displayName || "Swastprova User",
-          photoURL: user.photoURL || "",
-          role: "member",
-          verified: true,
-          createdAt: serverTimestamp(),
-        };
-
-        await setDoc(userRef, userData);
-      }
-
-      localStorage.setItem("swastprovaUser", JSON.stringify(userData));
-      setMessage("Instant login successful! Redirecting...");
-
-      setTimeout(() => {
-        navigate("/");
-      }, 500);
+      await saveGoogleUserAndRedirect(result.user);
     } catch (err) {
       console.error("GOOGLE LOGIN ERROR:", err);
+
+      if (err.code === "auth/popup-blocked") {
+        // Popup block hone par redirect se login karein
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+
       if (err.code === "auth/popup-closed-by-user") {
         setError("Google sign-in popup was closed.");
       } else {
