@@ -1127,160 +1127,110 @@ app.post("/book-appointment", async (req, res) => {
     const normalizedCustomerEmail = customerEmail.trim().toLowerCase();
     const normalizedProviderEmail = providerEmail.trim().toLowerCase();
 
-    if (!emailRegex.test(normalizedCustomerEmail)) {
+    if (
+      !emailRegex.test(normalizedCustomerEmail) ||
+      !emailRegex.test(normalizedProviderEmail)
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Invalid customer email address",
-      });
-    }
-
-    if (!emailRegex.test(normalizedProviderEmail)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid provider email address",
+        message: "Please provide valid customer and provider email addresses",
       });
     }
 
     const adminTarget = getAdminEmail(adminEmail);
-    const modeLabel = (sessionType || "online").toUpperCase();
-    const cityLabel = customerCity || "Not specified";
+    const modeLabel = sessionType || "Online";
 
-    const adminMail = {
-      to: adminTarget,
-      replyTo: normalizedCustomerEmail,
-      subject: `[${modeLabel} Booking - ${cityLabel}] ${customerName} -> ${providerName}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:24px;border:1px solid #dce5e0;border-radius:12px;">
-          <h2 style="color:#183f39;margin-top:0;">New SWASTPROVA Session Booking</h2>
-          <p style="background:#e6efe9;color:#183f39;padding:10px 14px;border-radius:8px;font-weight:bold;">
-            Mode: ${modeLabel} &nbsp;|&nbsp; City / Area: ${cityLabel}
-          </p>
-          <hr style="border:none;border-top:1px solid #e5ece8;" />
-          <h3>Client Details</h3>
-          <p><strong>Name:</strong> ${customerName}</p>
-          <p><strong>Age:</strong> ${customerAge || "Not provided"}</p>
-          <p><strong>Gender:</strong> ${customerGender ? String(customerGender).toUpperCase() : "Not provided"}</p>
-          <p><strong>City / Location:</strong> ${cityLabel}</p>
-          <p><strong>Email:</strong> ${normalizedCustomerEmail}</p>
-          <p><strong>Phone:</strong> ${customerPhone}</p>
-          <h3>Provider Details</h3>
-          <p><strong>Name:</strong> ${providerName}</p>
-          <p><strong>Role:</strong> ${providerRole || "Provider"}</p>
-          <p><strong>Email:</strong> ${normalizedProviderEmail}</p>
-          <h3>Session &amp; Payment Details</h3>
-          <p><strong>Session Type:</strong> ${modeLabel}</p>
-          <p><strong>Date:</strong> ${date}</p>
-          <p><strong>Time:</strong> ${time}</p>
-          <p><strong>Payment Method:</strong> ${paymentMethod || "Not specified"}</p>
-          <p><strong>Session Fee:</strong> ₹${sessionFee || "500"}</p>
-          <p><strong>Message / Notes:</strong> ${message || "No message provided"}</p>
-        </div>
-      `,
-    };
+    const bookingDetailsHtml = `
+      <p><strong>Client Name:</strong> ${customerName}</p>
+      <p><strong>Age:</strong> ${customerAge || "Not provided"}</p>
+      <p><strong>Gender:</strong> ${customerGender ? String(customerGender).toUpperCase() : "Not provided"}</p>
+      <p><strong>City:</strong> ${customerCity || "Not provided"}</p>
+      <p><strong>Email:</strong> ${normalizedCustomerEmail}</p>
+      <p><strong>Phone:</strong> ${customerPhone}</p>
+      <hr style="border:none;border-top:1px solid #e5ece8;" />
+      <p><strong>Provider:</strong> ${providerName} (${providerRole || "Specialist"})</p>
+      <p><strong>Session Type:</strong> ${modeLabel}</p>
+      <p><strong>Date:</strong> ${date}</p>
+      <p><strong>Time:</strong> ${time}</p>
+      <p><strong>Payment Method:</strong> ${paymentMethod || "Not specified"}</p>
+      <p><strong>Session Fee:</strong> ${sessionFee || "Free / TBD"}</p>
+      <p><strong>Notes / Message:</strong> ${message || "No additional notes"}</p>
+    `;
 
-    const providerMail = {
-      to: normalizedProviderEmail,
-      replyTo: normalizedCustomerEmail,
-      subject: `New ${modeLabel} Session Request from ${customerName} (${cityLabel})`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:20px;">
-          <h2>New Session Request</h2>
-          <p>Hello ${providerName},</p>
-          <p>You have received a new <strong>${modeLabel}</strong> session request through <strong>SWASTPROVA</strong>.</p>
-          <hr />
-          <h3>Client</h3>
-          <p><strong>Name:</strong> ${customerName}</p>
-          <p><strong>Age:</strong> ${customerAge || "Not provided"}</p>
-          <p><strong>City:</strong> ${cityLabel}</p>
-          <p><strong>Email:</strong> ${normalizedCustomerEmail}</p>
-          <p><strong>Phone:</strong> ${customerPhone}</p>
-          <h3>Session</h3>
-          <p><strong>Mode:</strong> ${modeLabel}</p>
-          <p><strong>Date:</strong> ${date}</p>
-          <p><strong>Time:</strong> ${time}</p>
-          <p><strong>Payment:</strong> ${paymentMethod || "Not specified"}</p>
-          <p><strong>Fee:</strong> ₹${sessionFee || "500"}</p>
-          <p><strong>Message:</strong> ${message || "No message provided"}</p>
-        </div>
-      `,
-    };
+    const emailTasks = [
+      // 1. Admin notification
+      sendEmail({
+        to: adminTarget,
+        replyTo: normalizedCustomerEmail,
+        subject: `[New Booking] ${providerName} - ${customerName} (${date} ${time})`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:24px;border:1px solid #dce5e0;border-radius:12px;">
+            <h2 style="color:#183f39;margin-top:0;">New Appointment Booked</h2>
+            ${bookingDetailsHtml}
+          </div>
+        `,
+      }),
+      // 2. Provider notification
+      sendEmail({
+        to: normalizedProviderEmail,
+        replyTo: normalizedCustomerEmail,
+        subject: `New SWASTPROVA Session Booking - ${customerName}`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:24px;border:1px solid #dce5e0;border-radius:12px;">
+            <h2 style="color:#183f39;margin-top:0;">New Session Request</h2>
+            <p>Hello ${providerName},</p>
+            <p>You have a new session booking on SWASTPROVA.</p>
+            ${bookingDetailsHtml}
+          </div>
+        `,
+      }),
+      // 3. Customer confirmation
+      sendEmail({
+        to: normalizedCustomerEmail,
+        subject: `SWASTPROVA Appointment Confirmed - ${date} at ${time}`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:24px;border:1px solid #dce5e0;border-radius:12px;">
+            <h2 style="color:#183f39;margin-top:0;">Appointment Received</h2>
+            <p>Hello ${customerName},</p>
+            <p>Your session with <strong>${providerName}</strong> has been received successfully.</p>
+            ${bookingDetailsHtml}
+            <br />
+            <p>SWASTPROVA Team</p>
+          </div>
+        `,
+      }),
+    ];
 
-    const customerMail = {
-      to: normalizedCustomerEmail,
-      subject: `SWASTPROVA ${modeLabel} Session Request Received`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:20px;">
-          <h2>Session Request Received</h2>
-          <p>Hello ${customerName},</p>
-          <p>Your <strong>${modeLabel}</strong> session request has been successfully received.</p>
-          <hr />
-          <h3>Session Details</h3>
-          <p><strong>Provider:</strong> ${providerName}</p>
-          <p><strong>Role:</strong> ${providerRole || "Provider"}</p>
-          <p><strong>City:</strong> ${cityLabel}</p>
-          <p><strong>Date:</strong> ${date}</p>
-          <p><strong>Time:</strong> ${time}</p>
-          <p><strong>Payment Method:</strong> ${paymentMethod || "Not specified"}</p>
-          <p><strong>Session Fee:</strong> ₹${sessionFee || "500"}</p>
-          <br />
-          <p>You will receive further confirmation from the SWASTPROVA team/provider.</p>
-          <br />
-          <p>Thank you for choosing SWASTPROVA.</p>
-        </div>
-      `,
-    };
+    await Promise.all(emailTasks);
 
-    await Promise.all([
-      sendEmail(adminMail),
-      sendEmail(providerMail),
-      sendEmail(customerMail),
-    ]);
-
-    console.log("Booking emails sent successfully");
+    console.log("Booking confirmation emails sent successfully");
 
     return res.json({
       success: true,
-      message:
-        "Session request sent successfully! Confirmation emails have been sent.",
+      message: "Appointment booked successfully",
     });
   } catch (error) {
     console.error("BOOK APPOINTMENT ERROR:", error);
 
     return res.status(500).json({
       success: false,
-      message: error.message || "Failed to process session booking",
+      message: error.message || "Failed to book appointment",
     });
   }
 });
 
 /* =========================================================
-   404 & GLOBAL ERROR HANDLER
+   ERROR HANDLER & START SERVER
 ========================================================= */
-
-app.use((req, res) => {
-  console.log(`404 - ${req.method} ${req.originalUrl}`);
-  res.status(404).json({
-    success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`,
-  });
-});
 
 app.use((err, req, res, next) => {
-  console.error("GLOBAL SERVER ERROR:", err);
-  res.status(500).json({
+  console.error("GLOBAL ERROR:", err.message);
+  return res.status(400).json({
     success: false,
-    message: err.message || "Internal server error",
+    message: err.message || "Something went wrong",
   });
 });
 
-/* =========================================================
-   START SERVER
-========================================================= */
-
 app.listen(PORT, () => {
-  console.log("=================================");
   console.log(`🚀 SWASTPROVA Backend running on port ${PORT}`);
-  console.log(`🌐 http://localhost:${PORT}`);
-  console.log("🎙️ Voice Assessment API: /api/voice-assessment");
-  console.log("=================================");
 });
