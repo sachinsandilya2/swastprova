@@ -18,7 +18,7 @@ import Health from "./pages/Health";
 import MentalHealth from "./pages/MentalHealth";
 import Psychologists from "./pages/Psychologists";
 import Mentors from "./pages/Mentors";
-import LiveChat from "./pages/LiveChatPagePage";
+import LiveChat from "./pages/LiveChatPage";
 import Progress from "./pages/Progress";
 import Articles from "./pages/Articles";
 import Community from "./pages/Community";
