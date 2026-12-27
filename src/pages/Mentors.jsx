@@ -282,8 +282,8 @@ export default function Mentors() {
         </div>
       </section>
 
-      <style>{
-        .sp-mentors-page {
+      <style>{`
+.sp-mentors-page {
           min-height: calc(100vh - 70px);
           background-color: #faf9f6;
           color: #1c2523;
@@ -606,7 +606,7 @@ export default function Mentors() {
             width: 100%;
           }
         }
-      }</style>
+      `}</style>
     </div>
   );
 }

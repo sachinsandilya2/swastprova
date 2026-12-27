@@ -298,8 +298,8 @@ const Psychologists = () => {
         </div>
       </section>
 
-      <style>{
-        .sp-psych-page {
+      <style>{`
+.sp-psych-page {
           min-height: calc(100vh - 70px);
           background-color: #faf9f6;
           color: #1c2523;
@@ -631,7 +631,7 @@ const Psychologists = () => {
             width: 100%;
           }
         }
-      }</style>
+      `}</style>
     </div>
   );
 };
