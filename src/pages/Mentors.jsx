@@ -211,7 +211,7 @@ export default function Mentors() {
                 return (
                   <article
                     key={mentor.id}
-                    className={sp-mentor-row }
+                    className={`sp-mentor-row ${isOpen ? "open" : ""}`}
                   >
                     <div className="sp-mentor-main">
                       <div className="sp-mentor-identity">

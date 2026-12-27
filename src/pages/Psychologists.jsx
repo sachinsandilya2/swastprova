@@ -219,7 +219,7 @@ const Psychologists = () => {
                 return (
                   <article
                     key={psychologist.id}
-                    className={sp-psych-row }
+                    className={`sp-psych-row ${isOpen ? "open" : ""}`}
                   >
                     <div className="sp-psych-main">
                       <div className="sp-psych-identity">
