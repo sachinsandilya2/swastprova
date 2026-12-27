@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -24,6 +24,7 @@ import Articles from "./pages/Articles";
 import Community from "./pages/Community";
 import Contact from "./pages/Contact";
 import Profile from "./pages/profile";
+import ProviderProfile from "./pages/ProviderProfile";
 
 // AI Mental Health Assessment
 import Assessment from "./pages/Assessment";
@@ -117,8 +118,9 @@ function App() {
         <Route path="/community" element={<Community />} />
         <Route path="/contact" element={<Contact />} />
 
-        {/* ================= USER PROFILE ================= */}
+        {/* ================= USER & PROVIDER PROFILES ================= */}
         <Route path="/profile" element={<Profile />} />
+        <Route path="/provider-profile" element={<ProviderProfile />} />
 
         {/* ================= AUTHENTICATION ================= */}
         <Route path="/login" element={<Login />} />

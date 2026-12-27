@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
 
 const Psychologists = () => {
   const navigate = useNavigate();
@@ -10,6 +10,7 @@ const Psychologists = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState(null);
+  const [isProvider, setIsProvider] = useState(false);
 
   useEffect(() => {
     const fetchPsychologists = async () => {
@@ -35,7 +36,29 @@ const Psychologists = () => {
       }
     };
 
+    const checkIfProvider = async () => {
+      try {
+        const localUser = JSON.parse(
+          localStorage.getItem("swastprovaUser") || "null"
+        );
+        const userEmail = auth.currentUser?.email || localUser?.email;
+        if (!userEmail) return;
+
+        const pq = query(
+          collection(db, "providers"),
+          where("email", "==", userEmail.toLowerCase())
+        );
+        const pSnap = await getDocs(pq);
+        if (!pSnap.empty) {
+          setIsProvider(true);
+        }
+      } catch (error) {
+        console.error("Error checking provider status:", error);
+      }
+    };
+
     fetchPsychologists();
+    checkIfProvider();
   }, []);
 
   const filteredPsychologists = useMemo(() => {
@@ -79,13 +102,23 @@ const Psychologists = () => {
           </div>
 
           <div className="sp-hero-cta">
-            <button
-              type="button"
-              className="sp-btn-secondary"
-              onClick={() => navigate("/psychologist-register")}
-            >
-              Register as Psychologist →
-            </button>
+            {isProvider ? (
+              <button
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => navigate("/provider-profile")}
+              >
+                My Profile →
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => navigate("/psychologist-register")}
+              >
+                Register as Psychologist →
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -130,13 +163,23 @@ const Psychologists = () => {
                 Approved psychologists will appear here once their credentials
                 are verified by the Swastprova team.
               </p>
-              <button
-                type="button"
-                className="sp-btn-primary"
-                onClick={() => navigate("/psychologist-register")}
-              >
-                Apply as a Psychologist →
-              </button>
+              {isProvider ? (
+                <button
+                  type="button"
+                  className="sp-btn-primary"
+                  onClick={() => navigate("/provider-profile")}
+                >
+                  View My Profile →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="sp-btn-primary"
+                  onClick={() => navigate("/psychologist-register")}
+                >
+                  Apply as a Psychologist →
+                </button>
+              )}
             </div>
           )}
 
@@ -176,7 +219,7 @@ const Psychologists = () => {
                 return (
                   <article
                     key={psychologist.id}
-                    className={`sp-psych-row ${isOpen ? "open" : ""}`}
+                    className={sp-psych-row }
                   >
                     <div className="sp-psych-main">
                       <div className="sp-psych-identity">
@@ -255,7 +298,7 @@ const Psychologists = () => {
         </div>
       </section>
 
-      <style>{`
+      <style>{
         .sp-psych-page {
           min-height: calc(100vh - 70px);
           background-color: #faf9f6;
@@ -588,7 +631,7 @@ const Psychologists = () => {
             width: 100%;
           }
         }
-      `}</style>
+      }</style>
     </div>
   );
 };

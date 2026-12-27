@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
 
 export default function Mentors() {
   const navigate = useNavigate();
@@ -10,6 +10,7 @@ export default function Mentors() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState(null);
+  const [isProvider, setIsProvider] = useState(false);
 
   useEffect(() => {
     const fetchMentors = async () => {
@@ -35,7 +36,29 @@ export default function Mentors() {
       }
     };
 
+    const checkIfProvider = async () => {
+      try {
+        const localUser = JSON.parse(
+          localStorage.getItem("swastprovaUser") || "null"
+        );
+        const userEmail = auth.currentUser?.email || localUser?.email;
+        if (!userEmail) return;
+
+        const pq = query(
+          collection(db, "providers"),
+          where("email", "==", userEmail.toLowerCase())
+        );
+        const pSnap = await getDocs(pq);
+        if (!pSnap.empty) {
+          setIsProvider(true);
+        }
+      } catch (error) {
+        console.error("Error checking provider status:", error);
+      }
+    };
+
     fetchMentors();
+    checkIfProvider();
   }, []);
 
   const filteredMentors = useMemo(() => {
@@ -77,13 +100,23 @@ export default function Mentors() {
           </div>
 
           <div className="sp-hero-cta">
-            <button
-              type="button"
-              className="sp-btn-secondary"
-              onClick={() => navigate("/mentor-register")}
-            >
-              Register as Mentor →
-            </button>
+            {isProvider ? (
+              <button
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => navigate("/provider-profile")}
+              >
+                My Profile →
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => navigate("/mentor-register")}
+              >
+                Register as Mentor →
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -128,13 +161,23 @@ export default function Mentors() {
                 Approved mentors will appear here once verified by the
                 Swastprova team.
               </p>
-              <button
-                type="button"
-                className="sp-btn-primary"
-                onClick={() => navigate("/mentor-register")}
-              >
-                Apply to Become a Mentor →
-              </button>
+              {isProvider ? (
+                <button
+                  type="button"
+                  className="sp-btn-primary"
+                  onClick={() => navigate("/provider-profile")}
+                >
+                  View My Profile →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="sp-btn-primary"
+                  onClick={() => navigate("/mentor-register")}
+                >
+                  Apply to Become a Mentor →
+                </button>
+              )}
             </div>
           )}
 
@@ -168,7 +211,7 @@ export default function Mentors() {
                 return (
                   <article
                     key={mentor.id}
-                    className={`sp-mentor-row ${isOpen ? "open" : ""}`}
+                    className={sp-mentor-row }
                   >
                     <div className="sp-mentor-main">
                       <div className="sp-mentor-identity">
@@ -239,7 +282,7 @@ export default function Mentors() {
         </div>
       </section>
 
-      <style>{`
+      <style>{
         .sp-mentors-page {
           min-height: calc(100vh - 70px);
           background-color: #faf9f6;
@@ -563,7 +606,7 @@ export default function Mentors() {
             width: 100%;
           }
         }
-      `}</style>
+      }</style>
     </div>
   );
 }
