@@ -25,7 +25,7 @@ const getRiskBand = (score) => {
 
 const getTrend = (current, previous) => {
   if (previous === null || previous === undefined || Number.isNaN(Number(previous))) {
-    return "First Assessment";
+    return "First Check-in";
   }
   const diff = Number(current) - Number(previous);
   if (diff >= 5) return "Worsening";
@@ -42,20 +42,43 @@ const formatDate = (value) => {
         : value?.seconds
         ? new Date(value.seconds * 1000)
         : new Date(value);
-
     if (Number.isNaN(date.getTime())) return "—";
-
     return date.toLocaleString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
     });
   } catch {
     return "—";
   }
 };
+
+// Simple tap options (No typing needed for user)
+const MOOD_OPTIONS = [
+  { label: "Good", value: 85 },
+  { label: "Okay", value: 60 },
+  { label: "Stressed", value: 40 },
+  { label: "Low", value: 25 },
+];
+
+const SLEEP_OPTIONS = [
+  { label: "Less than 5h", value: 4 },
+  { label: "5–6 hrs", value: 5.5 },
+  { label: "7–8 hrs", value: 7.5 },
+  { label: "8+ hrs", value: 8.5 },
+];
+
+const ACTIVITY_OPTIONS = [
+  { label: "None", value: 0 },
+  { label: "15 mins", value: 15 },
+  { label: "30+ mins", value: 30 },
+];
+
+const WATER_OPTIONS = [
+  { label: "Low", value: 3 },
+  { label: "Medium", value: 6 },
+  { label: "Good", value: 8 },
+];
 
 export default function Progress() {
   const navigate = useNavigate();
@@ -64,25 +87,22 @@ export default function Progress() {
   const [authReady, setAuthReady] = useState(false);
 
   const [progress, setProgress] = useState({
-    streak: 0,
-    goalsCompleted: 0,
-    totalGoals: 12,
-    moodScore: 0,
-    sleepHours: 0,
-    activityMinutes: 0,
-    meditationMinutes: 0,
-    waterGlasses: 0,
+    moodScore: 60,
+    sleepHours: 7.5,
+    activityMinutes: 15,
+    meditationMinutes: 5,
+    waterGlasses: 6,
   });
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [showGraph, setShowGraph] = useState(true);
 
   const [distressHistory, setDistressHistory] = useState([]);
   const [distressLoading, setDistressLoading] = useState(false);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
-  // Auth listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
@@ -111,10 +131,6 @@ export default function Progress() {
         if (snap.exists() && mounted) {
           const d = snap.data();
           setProgress((prev) => ({
-            ...prev,
-            streak: Number(d.streak ?? prev.streak),
-            goalsCompleted: Number(d.goalsCompleted ?? prev.goalsCompleted),
-            totalGoals: Number(d.totalGoals ?? prev.totalGoals),
             moodScore: Number(d.moodScore ?? prev.moodScore),
             sleepHours: Number(d.sleepHours ?? prev.sleepHours),
             activityMinutes: Number(d.activityMinutes ?? prev.activityMinutes),
@@ -134,7 +150,7 @@ export default function Progress() {
     };
   }, [progressRef]);
 
-  // Load PS-94 distress assessments
+  // Load check-in history from assessments
   useEffect(() => {
     if (!user?.uid) {
       setDistressHistory([]);
@@ -149,13 +165,13 @@ export default function Progress() {
           collection(db, "distressAssessments"),
           where("userId", "==", user.uid),
           orderBy("createdAt", "desc"),
-          limit(20)
+          limit(15)
         );
         const snap = await getDocs(q);
         if (!mounted) return;
         setDistressHistory(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
       } catch (err) {
-        console.error("Error loading distress history:", err);
+        console.error("Error loading history:", err);
         setDistressHistory([]);
       } finally {
         if (mounted) setDistressLoading(false);
@@ -167,22 +183,11 @@ export default function Progress() {
     };
   }, [user]);
 
-  // Update input value safely
-  const updateField = (field, rawValue) => {
-    let val = Number(rawValue);
-    if (Number.isNaN(val)) val = 0;
-    val = Math.max(val, 0);
-
-    if (field === "moodScore") val = Math.min(val, 100);
-    if (field === "goalsCompleted") {
-      val = Math.min(val, Number(progress.totalGoals) || 0);
-    }
-
-    setProgress((prev) => ({ ...prev, [field]: val }));
+  const selectOption = (field, value) => {
+    setProgress((prev) => ({ ...prev, [field]: value }));
     setSaved(false);
   };
 
-  // Manual save
   const saveProgress = async () => {
     if (!progressRef || saving) return;
     try {
@@ -191,14 +196,7 @@ export default function Progress() {
         progressRef,
         {
           userId: user.uid,
-          streak: Number(progress.streak),
-          goalsCompleted: Number(progress.goalsCompleted),
-          totalGoals: Number(progress.totalGoals),
-          moodScore: Number(progress.moodScore),
-          sleepHours: Number(progress.sleepHours),
-          activityMinutes: Number(progress.activityMinutes),
-          meditationMinutes: Number(progress.meditationMinutes),
-          waterGlasses: Number(progress.waterGlasses),
+          ...progress,
           updatedAt: serverTimestamp(),
         },
         { merge: true }
@@ -213,56 +211,20 @@ export default function Progress() {
     }
   };
 
-  // Debounced auto-save
-  useEffect(() => {
-    if (!user?.uid || loading || !progressRef) return;
-    const timer = setTimeout(async () => {
-      try {
-        await setDoc(
-          progressRef,
-          {
-            userId: user.uid,
-            streak: Number(progress.streak),
-            goalsCompleted: Number(progress.goalsCompleted),
-            totalGoals: Number(progress.totalGoals),
-            moodScore: Number(progress.moodScore),
-            sleepHours: Number(progress.sleepHours),
-            activityMinutes: Number(progress.activityMinutes),
-            meditationMinutes: Number(progress.meditationMinutes),
-            waterGlasses: Number(progress.waterGlasses),
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      } catch (err) {
-        console.error("Auto-save error:", err);
-      }
-    }, 1200);
-
-    return () => clearTimeout(timer);
-  }, [progress, user, loading, progressRef]);
-
-  // Derived scores
-  const goalPct =
-    progress.totalGoals > 0
-      ? Math.min(100, Math.max(0, Math.round((progress.goalsCompleted / progress.totalGoals) * 100)))
-      : 0;
-
+  // Automatic Wellness Score Calculation
   const wellnessScore = Math.min(
     100,
     Math.max(
       0,
       Math.round(
         Number(progress.moodScore) * 0.4 +
-          Math.min((Number(progress.sleepHours) / 8) * 100, 100) * 0.2 +
-          Math.min((Number(progress.activityMinutes) / 30) * 100, 100) * 0.15 +
-          Math.min((Number(progress.meditationMinutes) / 10) * 100, 100) * 0.1 +
+          Math.min((Number(progress.sleepHours) / 8) * 100, 100) * 0.25 +
+          Math.min((Number(progress.activityMinutes) / 30) * 100, 100) * 0.2 +
           Math.min((Number(progress.waterGlasses) / 8) * 100, 100) * 0.15
       )
     )
   );
 
-  // Latest PS-94 record
   const currentDistress = distressHistory[0] || null;
   const previousDistress = distressHistory[1] || null;
   const currentScore = currentDistress ? Number(currentDistress.score ?? 0) : 0;
@@ -279,11 +241,63 @@ export default function Progress() {
   const currentTrend = currentDistress
     ? currentDistress.trend || getTrend(currentScore, prevScore)
     : null;
-  const scoreChange = prevScore !== null ? currentScore - prevScore : null;
 
-  const visibleHistory = showAllHistory
-    ? distressHistory
-    : distressHistory.slice(0, 4);
+  // Automatic Prediction based on tapped options + assessment history
+  const autoPrediction = useMemo(() => {
+    const tips = [];
+    let status = "Good Balance";
+    let statusLevel = "low";
+
+    if (wellnessScore < 45 || (currentDistress && currentScore > 60)) {
+      status = "Needs Attention";
+      statusLevel = "high";
+    } else if (wellnessScore < 70 || (currentDistress && currentScore > 30)) {
+      status = "Moderate — Keep Improving";
+      statusLevel = "moderate";
+    }
+
+    if (progress.sleepHours < 6) {
+      tips.push("Your sleep looks low today. Aim for 7–8 hours tonight to recharge.");
+    }
+    if (progress.waterGlasses <= 3) {
+      tips.push("Water intake is low. Drink a glass of water now to support focus.");
+    }
+    if (progress.activityMinutes === 0) {
+      tips.push("A short 15-minute walk can quickly boost your mood and energy.");
+    }
+    if (progress.moodScore <= 40) {
+      tips.push("Feeling stressed or low? Talking to a mentor or trying calm breathing can help.");
+    }
+    if (currentTrend === "Improving") {
+      tips.push("Your recent check-in score is improving compared to before.");
+    } else if (currentTrend === "Worsening") {
+      tips.push("Your stress score went up slightly. Consider booking a quick support chat.");
+    }
+
+    if (tips.length === 0) {
+      tips.push("You are doing well today. Keep up this steady routine.");
+    }
+
+    return { status, statusLevel, tips };
+  }, [wellnessScore, progress, currentDistress, currentScore, currentTrend]);
+
+  // Graph data (auto switches between assessment history or today's habit balance)
+  const graphData = useMemo(() => {
+    if (distressHistory.length > 0) {
+      return [...distressHistory].reverse().map((rec, i) => ({
+        label: formatDate(rec.createdAt) || `#${i + 1}`,
+        value: Math.min(100, Math.max(0, Number(rec.score ?? 0))),
+      }));
+    }
+    return [
+      { label: "Mood", value: Math.min(100, progress.moodScore) },
+      { label: "Sleep", value: Math.min(100, Math.round((progress.sleepHours / 8) * 100)) },
+      { label: "Activity", value: Math.min(100, Math.round((progress.activityMinutes / 30) * 100)) },
+      { label: "Water", value: Math.min(100, Math.round((progress.waterGlasses / 8) * 100)) },
+    ];
+  }, [distressHistory, progress]);
+
+  const visibleHistory = showAllHistory ? distressHistory : distressHistory.slice(0, 4);
 
   if (authReady && !user) {
     return (
@@ -291,15 +305,8 @@ export default function Progress() {
         <div className="sp-login-box">
           <span className="sp-pill">ACCOUNT REQUIRED</span>
           <h1>Sign in to view your progress</h1>
-          <p>
-            Log in to track your daily wellness habits and longitudinal distress
-            assessments.
-          </p>
-          <button
-            type="button"
-            className="sp-btn-primary"
-            onClick={() => navigate("/login")}
-          >
+          <p>Log in to see your automatic wellness summary and check-in history.</p>
+          <button type="button" className="sp-btn-primary" onClick={() => navigate("/login")}>
             Sign in →
           </button>
         </div>
@@ -314,159 +321,122 @@ export default function Progress() {
         {/* HEADER */}
         <header className="sp-prog-header">
           <div>
-            <span className="sp-pill">PERSONAL WELLNESS &amp; MONITORING</span>
+            <span className="sp-pill">PERSONAL WELLNESS</span>
             <h1>My Progress</h1>
-            <p>
-              Track your daily habits, goals, and longitudinal distress check-ins
-              in one place.
-            </p>
+            <p>Just tap how you feel today — the app calculates your summary automatically.</p>
           </div>
 
           <div className="sp-header-btns">
             <button
               type="button"
               className="sp-btn-secondary"
-              onClick={() => navigate("/victim-case-dashboard")}
+              onClick={() => setShowGraph((prev) => !prev)}
             >
-              Case Dashboard
+              {showGraph ? "Hide Graph" : "Show Graph"}
             </button>
             <button
               type="button"
               className="sp-btn-primary"
               onClick={() => navigate("/assessment")}
             >
-              + New Assessment
+              + New Check-in
             </button>
           </div>
         </header>
 
-        {/* TOP 4 SUMMARY METRICS */}
-        <section className="sp-kpi-grid">
-          <div className="sp-kpi-card">
-            <span className="sp-kicker">CURRENT STREAK</span>
-            <strong>{progress.streak} days</strong>
-            <small>Consecutive active days</small>
-          </div>
-
-          <div className="sp-kpi-card">
-            <span className="sp-kicker">GOALS COMPLETED</span>
-            <strong>
-              {progress.goalsCompleted} / {progress.totalGoals}
-            </strong>
-            <div className="sp-bar-track">
-              <div className="sp-bar-fill" style={{ width: `${goalPct}%` }} />
+        {/* AUTOMATIC PREDICTION BOX */}
+        <section className="sp-panel sp-auto-box">
+          <div className="sp-auto-head">
+            <div>
+              <span className="sp-kicker">AUTOMATIC INSIGHT</span>
+              <h2>Your Wellness Score: {wellnessScore}%</h2>
             </div>
-            <small>{goalPct}% completed</small>
+            <span className={`sp-risk-tag ${autoPrediction.statusLevel}`}>
+              {autoPrediction.status}
+            </span>
           </div>
-
-          <div className="sp-kpi-card">
-            <span className="sp-kicker">MOOD SCORE</span>
-            <strong>{progress.moodScore}%</strong>
-            <small>Self-reported daily mood</small>
-          </div>
-
-          <div className="sp-kpi-card">
-            <span className="sp-kicker">WELLNESS INDEX</span>
-            <strong>{wellnessScore}%</strong>
-            <small>Calculated from daily inputs</small>
-          </div>
+          <ul className="sp-tips-list">
+            {autoPrediction.tips.map((tip, idx) => (
+              <li key={idx}>{tip}</li>
+            ))}
+          </ul>
         </section>
 
-        {/* DAILY WELLNESS INPUTS */}
+        {/* QUICK TAP CHECK-IN (NO TYPING NEEDED) */}
         <section className="sp-panel">
           <div className="sp-panel-head">
             <div>
-              <span className="sp-kicker">DAILY CHECK-IN</span>
-              <h2>Update Daily Habits</h2>
+              <span className="sp-kicker">QUICK DAILY CHECK-IN</span>
+              <h2>Tap to Update Today</h2>
             </div>
             <span className="sp-sync-tag">
-              {loading ? "Loading..." : saved ? "✓ Saved" : "Auto-sync active"}
+              {loading ? "Loading..." : saved ? "✓ Saved" : "No typing needed"}
             </span>
           </div>
 
-          <div className="sp-inputs-grid">
-            <div className="sp-field">
-              <label>Current Streak (days)</label>
-              <input
-                type="number"
-                min="0"
-                value={progress.streak}
-                onChange={(e) => updateField("streak", e.target.value)}
-              />
+          <div className="sp-tap-groups">
+            <div className="sp-tap-row">
+              <span className="sp-tap-label">How is your mood today?</span>
+              <div className="sp-chip-list">
+                {MOOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`sp-chip ${progress.moodScore === opt.value ? "active" : ""}`}
+                    onClick={() => selectOption("moodScore", opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="sp-field">
-              <label>Goals Completed</label>
-              <input
-                type="number"
-                min="0"
-                max={progress.totalGoals}
-                value={progress.goalsCompleted}
-                onChange={(e) => updateField("goalsCompleted", e.target.value)}
-              />
+            <div className="sp-tap-row">
+              <span className="sp-tap-label">How much did you sleep?</span>
+              <div className="sp-chip-list">
+                {SLEEP_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`sp-chip ${progress.sleepHours === opt.value ? "active" : ""}`}
+                    onClick={() => selectOption("sleepHours", opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="sp-field">
-              <label>Total Goals Target</label>
-              <input
-                type="number"
-                min="1"
-                value={progress.totalGoals}
-                onChange={(e) => updateField("totalGoals", e.target.value)}
-              />
+            <div className="sp-tap-row">
+              <span className="sp-tap-label">Walk or exercise today?</span>
+              <div className="sp-chip-list">
+                {ACTIVITY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`sp-chip ${progress.activityMinutes === opt.value ? "active" : ""}`}
+                    onClick={() => selectOption("activityMinutes", opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="sp-field">
-              <label>Mood Score (0–100%)</label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={progress.moodScore}
-                onChange={(e) => updateField("moodScore", e.target.value)}
-              />
-            </div>
-
-            <div className="sp-field">
-              <label>Sleep (hours)</label>
-              <input
-                type="number"
-                min="0"
-                max="24"
-                step="0.5"
-                value={progress.sleepHours}
-                onChange={(e) => updateField("sleepHours", e.target.value)}
-              />
-            </div>
-
-            <div className="sp-field">
-              <label>Physical Activity (mins)</label>
-              <input
-                type="number"
-                min="0"
-                value={progress.activityMinutes}
-                onChange={(e) => updateField("activityMinutes", e.target.value)}
-              />
-            </div>
-
-            <div className="sp-field">
-              <label>Mindfulness / Meditation (mins)</label>
-              <input
-                type="number"
-                min="0"
-                value={progress.meditationMinutes}
-                onChange={(e) => updateField("meditationMinutes", e.target.value)}
-              />
-            </div>
-
-            <div className="sp-field">
-              <label>Water Intake (glasses)</label>
-              <input
-                type="number"
-                min="0"
-                value={progress.waterGlasses}
-                onChange={(e) => updateField("waterGlasses", e.target.value)}
-              />
+            <div className="sp-tap-row">
+              <span className="sp-tap-label">Water intake?</span>
+              <div className="sp-chip-list">
+                {WATER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`sp-chip ${progress.waterGlasses === opt.value ? "active" : ""}`}
+                    onClick={() => selectOption("waterGlasses", opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -477,73 +447,74 @@ export default function Progress() {
               onClick={saveProgress}
               disabled={saving}
             >
-              {saving ? "Saving..." : "Save Progress"}
+              {saving ? "Saving..." : "Save Today's Check-in"}
             </button>
-            {saved && <span className="sp-saved-msg">✓ Changes saved</span>}
+            {saved && <span className="sp-saved-msg">✓ Saved</span>}
           </div>
         </section>
 
-        {/* PS-94 DISTRESS MONITORING */}
+        {/* TOGGLEABLE GRAPH */}
+        {showGraph && (
+          <section className="sp-panel">
+            <div className="sp-panel-head">
+              <div>
+                <span className="sp-kicker">VISUAL TREND</span>
+                <h2>
+                  {distressHistory.length > 0
+                    ? "Check-in Score History"
+                    : "Today's Habit Balance (%)"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="sp-btn-secondary"
+                onClick={() => setShowGraph(false)}
+              >
+                Hide Graph
+              </button>
+            </div>
+
+            <div className="sp-bar-chart">
+              {graphData.map((pt, i) => (
+                <div key={i} className="sp-chart-col">
+                  <span className="sp-chart-val">{pt.value}</span>
+                  <div className="sp-chart-track">
+                    <div
+                      className="sp-chart-bar"
+                      style={{ height: `${Math.max(4, pt.value)}%` }}
+                    />
+                  </div>
+                  <span className="sp-chart-label">{pt.label}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* PAST CHECK-IN HISTORY */}
         <section className="sp-panel">
           <div className="sp-panel-head">
             <div>
-              <span className="sp-kicker">PS-94 MONITORING</span>
-              <h2>Distress History &amp; Trend</h2>
+              <span className="sp-kicker">HISTORY</span>
+              <h2>Previous Check-ins</h2>
             </div>
-
             <button
               type="button"
               className="sp-btn-secondary"
-              onClick={() => navigate("/distress-prediction")}
+              onClick={() => navigate("/assessment")}
             >
-              View Prediction →
+              Take Check-in →
             </button>
           </div>
 
           {distressLoading ? (
-            <p className="sp-muted">Loading distress records...</p>
-          ) : !currentDistress ? (
+            <p className="sp-muted">Loading history...</p>
+          ) : distressHistory.length === 0 ? (
             <div className="sp-empty-box">
-              <p>No distress assessments recorded yet.</p>
-              <button
-                type="button"
-                className="sp-btn-primary"
-                onClick={() => navigate("/assessment")}
-              >
-                Take First Assessment →
-              </button>
+              <p>No check-ins recorded yet. Complete a quick check-in to see your trend here.</p>
             </div>
           ) : (
             <>
-              <div className="sp-distress-summary">
-                <div>
-                  <span className="sp-kicker">LATEST SCORE</span>
-                  <strong>{currentScore}/100</strong>
-                </div>
-
-                <div>
-                  <span className="sp-kicker">RISK BAND</span>
-                  <span className={`sp-risk-tag ${currentBand.toLowerCase()}`}>
-                    {currentBand}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="sp-kicker">CHANGE</span>
-                  <strong>
-                    {scoreChange === null
-                      ? "—"
-                      : `${scoreChange > 0 ? "+" : ""}${scoreChange}`}
-                  </strong>
-                </div>
-
-                <div>
-                  <span className="sp-kicker">TREND</span>
-                  <strong>{currentTrend}</strong>
-                </div>
-              </div>
-
-              {/* HISTORY LIST */}
               <div className="sp-history-list">
                 {visibleHistory.map((rec, idx) => {
                   const s = Number(rec.score ?? 0);
@@ -560,9 +531,7 @@ export default function Progress() {
                     <div key={rec.id || idx} className="sp-history-row">
                       <span className="sp-h-date">{formatDate(rec.createdAt)}</span>
                       <strong className="sp-h-score">{s}/100</strong>
-                      <span className={`sp-risk-tag ${band.toLowerCase()}`}>
-                        {band}
-                      </span>
+                      <span className={`sp-risk-tag ${band.toLowerCase()}`}>{band}</span>
                       <span className="sp-h-trend">{tr}</span>
                     </div>
                   );
@@ -573,12 +542,10 @@ export default function Progress() {
                 <div className="sp-seemore-wrap">
                   <button
                     type="button"
-                    className="sp-btn-seemore"
+                    className="sp-btn-secondary"
                     onClick={() => setShowAllHistory((prev) => !prev)}
                   >
-                    {showAllHistory
-                      ? "Show less −"
-                      : `See more (${distressHistory.length - 4} older) +`}
+                    {showAllHistory ? "Show less" : `Show ${distressHistory.length - 4} more`}
                   </button>
                 </div>
               )}
@@ -597,20 +564,20 @@ function ProgressStyles() {
     <style>{`
       .sp-prog-page {
         min-height: calc(100vh - 70px);
-        background-color: #faf9f6;
+        background-color: #f7f8f6;
         color: #1c2523;
-        padding: 44px 20px 76px;
+        padding: 40px 20px 72px;
       }
 
       .sp-container {
-        max-width: 1080px;
+        max-width: 960px;
         margin: 0 auto;
       }
 
       .sp-btn-primary {
-        padding: 12px 20px;
-        border-radius: 10px;
-        border: 1.5px solid #183f39;
+        padding: 11px 20px;
+        border-radius: 8px;
+        border: 1px solid #183f39;
         background-color: #183f39;
         color: #ffffff;
         font-size: 0.92rem;
@@ -620,18 +587,13 @@ function ProgressStyles() {
       }
 
       .sp-btn-primary:hover:not(:disabled) {
-        background-color: #24574f;
-      }
-
-      .sp-btn-primary:disabled {
-        opacity: 0.65;
-        cursor: not-allowed;
+        background-color: #12312c;
       }
 
       .sp-btn-secondary {
-        padding: 11px 18px;
-        border-radius: 10px;
-        border: 1px solid #cbd5cf;
+        padding: 10px 18px;
+        border-radius: 8px;
+        border: 1px solid #c5ccc7;
         background-color: #ffffff;
         color: #183f39;
         font-size: 0.9rem;
@@ -642,27 +604,15 @@ function ProgressStyles() {
 
       .sp-btn-secondary:hover {
         border-color: #183f39;
-        background-color: #f4f7f5;
+        background-color: #eef0ed;
       }
 
-      .sp-btn-seemore {
-        padding: 9px 16px;
-        border-radius: 9px;
-        border: 1px solid #183f39;
-        background-color: #e6efe9;
-        color: #183f39;
-        font-size: 0.85rem;
-        font-weight: 600;
-        cursor: pointer;
-      }
-
-      /* HEADER */
       .sp-prog-header {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
         gap: 20px;
-        margin-bottom: 28px;
+        margin-bottom: 24px;
       }
 
       .sp-pill,
@@ -676,20 +626,20 @@ function ProgressStyles() {
       }
 
       .sp-pill {
-        padding: 5px 12px;
-        border-radius: 999px;
+        padding: 4px 10px;
+        border-radius: 6px;
         background-color: #e6efe9;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
 
       .sp-prog-header h1 {
         font-family: "Fraunces", Georgia, serif;
-        font-size: clamp(2rem, 4vw, 2.8rem);
-        margin-bottom: 8px;
+        font-size: clamp(1.9rem, 3.5vw, 2.4rem);
+        margin-bottom: 6px;
       }
 
       .sp-prog-header p {
-        font-size: 0.98rem;
+        font-size: 0.95rem;
         color: #4e5d59;
       }
 
@@ -699,116 +649,102 @@ function ProgressStyles() {
         flex-wrap: wrap;
       }
 
-      /* KPI GRID */
-      .sp-kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 16px;
-        margin-bottom: 24px;
-      }
-
-      .sp-kpi-card {
-        background-color: #ffffff;
-        border: 1px solid #e3e0d8;
-        border-radius: 14px;
-        padding: 20px;
-      }
-
-      .sp-kpi-card strong {
-        display: block;
-        font-family: "Fraunces", Georgia, serif;
-        font-size: 1.85rem;
-        color: #1c2523;
-        margin: 8px 0 4px;
-      }
-
-      .sp-kpi-card small {
-        font-size: 0.82rem;
-        color: #5c6e69;
-      }
-
-      .sp-bar-track {
-        height: 6px;
-        border-radius: 999px;
-        background-color: #eeece6;
-        overflow: hidden;
-        margin: 8px 0;
-      }
-
-      .sp-bar-fill {
-        height: 100%;
-        background-color: #183f39;
-        transition: width 0.25s ease;
-      }
-
-      /* PANELS */
       .sp-panel {
         background-color: #ffffff;
-        border: 1px solid #e3e0d8;
-        border-radius: 16px;
-        padding: 26px 28px;
-        margin-bottom: 24px;
+        border: 1px solid #dde1de;
+        border-radius: 10px;
+        padding: 24px;
+        margin-bottom: 20px;
       }
 
-      .sp-panel-head {
+      .sp-auto-box {
+        background-color: #f4f7f5;
+        border-color: #c5d4cb;
+      }
+
+      .sp-panel-head,
+      .sp-auto-head {
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
         gap: 12px;
-        padding-bottom: 16px;
-        margin-bottom: 20px;
-        border-bottom: 1px solid #eeece6;
+        padding-bottom: 14px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #eef0ed;
       }
 
-      .sp-panel-head h2 {
+      .sp-panel-head h2,
+      .sp-auto-head h2 {
         font-family: "Fraunces", Georgia, serif;
-        font-size: 1.4rem;
-        margin-top: 4px;
+        font-size: 1.35rem;
+        margin-top: 2px;
+      }
+
+      .sp-tips-list {
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        color: #1c2523;
+        font-size: 0.94rem;
+        line-height: 1.6;
       }
 
       .sp-sync-tag {
-        padding: 5px 11px;
-        border-radius: 999px;
+        padding: 4px 10px;
+        border-radius: 6px;
         background-color: #e6efe9;
         color: #183f39;
         font-size: 0.78rem;
         font-weight: 600;
       }
 
-      /* INPUTS */
-      .sp-inputs-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 16px;
-      }
-
-      .sp-field {
+      /* TAP CHIPS */
+      .sp-tap-groups {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 18px;
       }
 
-      .sp-field label {
-        font-size: 0.83rem;
+      .sp-tap-row {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .sp-tap-label {
+        font-size: 0.9rem;
         font-weight: 600;
         color: #1c2523;
       }
 
-      .sp-field input {
-        width: 100%;
-        padding: 11px 12px;
-        border-radius: 9px;
-        border: 1px solid #cbd5cf;
-        background-color: #faf9f6;
-        font-size: 0.95rem;
-        color: #1c2523;
-        outline: none;
+      .sp-chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
       }
 
-      .sp-field input:focus {
+      .sp-chip {
+        padding: 9px 16px;
+        border-radius: 8px;
+        border: 1px solid #c5ccc7;
+        background-color: #f7f8f6;
+        color: #1c2523;
+        font-size: 0.88rem;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .sp-chip:hover {
         border-color: #183f39;
-        background-color: #ffffff;
+      }
+
+      .sp-chip.active {
+        background-color: #183f39;
+        border-color: #183f39;
+        color: #ffffff;
+        font-weight: 600;
       }
 
       .sp-save-row {
@@ -824,32 +760,67 @@ function ProgressStyles() {
         color: #183f39;
       }
 
-      /* DISTRESS SUMMARY & HISTORY */
-      .sp-distress-summary {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 14px;
-        padding: 16px 18px;
-        border-radius: 12px;
-        background-color: #faf9f6;
-        border: 1px solid #eae7df;
-        margin-bottom: 18px;
+      /* CHART */
+      .sp-bar-chart {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-around;
+        gap: 12px;
+        height: 190px;
+        padding: 16px 10px 6px;
+        background-color: #f7f8f6;
+        border: 1px solid #dde1de;
+        border-radius: 8px;
       }
 
-      .sp-distress-summary strong {
-        display: block;
-        font-size: 1.25rem;
-        margin-top: 4px;
+      .sp-chart-col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+        justify-content: flex-end;
+        gap: 6px;
       }
 
+      .sp-chart-val {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #183f39;
+      }
+
+      .sp-chart-track {
+        width: 100%;
+        max-width: 46px;
+        height: 125px;
+        background-color: #e4e8e5;
+        border-radius: 4px;
+        display: flex;
+        align-items: flex-end;
+        overflow: hidden;
+      }
+
+      .sp-chart-bar {
+        width: 100%;
+        background-color: #183f39;
+        border-radius: 4px 4px 0 0;
+        transition: height 0.25s ease;
+      }
+
+      .sp-chart-label {
+        font-size: 0.75rem;
+        color: #4e5d59;
+        text-align: center;
+      }
+
+      /* BADGES & HISTORY */
       .sp-risk-tag {
         display: inline-block;
-        margin-top: 4px;
-        padding: 3px 10px;
-        border-radius: 999px;
+        padding: 4px 10px;
+        border-radius: 6px;
         font-size: 0.78rem;
         font-weight: 700;
-        background-color: #f3f1ec;
+        background-color: #eef0ed;
         color: #4e5d59;
       }
 
@@ -861,18 +832,15 @@ function ProgressStyles() {
         background-color: #fef3c7;
         color: #92400e;
       }
-      .sp-risk-tag.high {
-        background-color: #ffedd5;
-        color: #9a3412;
-      }
+      .sp-risk-tag.high,
       .sp-risk-tag.critical {
         background-color: #fee2e2;
         color: #991b1b;
       }
 
       .sp-history-list {
-        border: 1px solid #eae7df;
-        border-radius: 12px;
+        border: 1px solid #dde1de;
+        border-radius: 8px;
         overflow: hidden;
       }
 
@@ -881,8 +849,8 @@ function ProgressStyles() {
         grid-template-columns: 2fr 1fr 1fr 1.2fr;
         align-items: center;
         gap: 10px;
-        padding: 13px 16px;
-        border-bottom: 1px solid #eeece6;
+        padding: 12px 16px;
+        border-bottom: 1px solid #eef0ed;
         font-size: 0.9rem;
       }
 
@@ -907,12 +875,8 @@ function ProgressStyles() {
 
       .sp-empty-box {
         text-align: center;
-        padding: 28px 16px;
-      }
-
-      .sp-empty-box p {
+        padding: 20px;
         color: #5c6e69;
-        margin-bottom: 14px;
       }
 
       .sp-muted {
@@ -920,55 +884,37 @@ function ProgressStyles() {
         font-size: 0.92rem;
       }
 
-      /* LOGIN CARD */
       .sp-login-box {
-        max-width: 460px;
+        max-width: 440px;
         margin: 80px auto;
         background-color: #ffffff;
-        border: 1px solid #e3e0d8;
-        border-radius: 18px;
+        border: 1px solid #dde1de;
+        border-radius: 10px;
         padding: 36px 28px;
         text-align: center;
       }
 
       .sp-login-box h1 {
         font-family: "Fraunces", Georgia, serif;
-        font-size: 1.65rem;
+        font-size: 1.6rem;
         margin-bottom: 10px;
       }
 
       .sp-login-box p {
         color: #4e5d59;
-        margin-bottom: 22px;
-        line-height: 1.6;
+        margin-bottom: 20px;
       }
 
-      @media (max-width: 900px) {
-        .sp-kpi-grid,
-        .sp-inputs-grid,
-        .sp-distress-summary {
-          grid-template-columns: repeat(2, 1fr);
-        }
-
+      @media (max-width: 768px) {
         .sp-prog-header {
           flex-direction: column;
         }
-      }
-
-      @media (max-width: 600px) {
-        .sp-kpi-grid,
-        .sp-inputs-grid,
-        .sp-distress-summary {
-          grid-template-columns: 1fr;
-        }
-
         .sp-history-row {
           grid-template-columns: 1fr 1fr;
           gap: 6px;
         }
-
         .sp-panel {
-          padding: 20px 18px;
+          padding: 18px;
         }
       }
     `}</style>

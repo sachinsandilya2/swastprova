@@ -3,8 +3,42 @@
 @tailwind utilities;
 
 /* ================================
-   SWASTPROVA DESIGN SYSTEM
+   SWASTPROVA FORMAL DESIGN SYSTEM
 ================================ */
+
+:root {
+  --bg-primary: #f7f8f6;
+  --bg-secondary: #eef0ed;
+  --bg-surface: #ffffff;
+  --brand-primary: #183f39;
+  --brand-hover: #12312c;
+  --brand-soft: #e6efe9;
+  --accent-warm: #a85a42;
+  --text-primary: #1c2523;
+  --text-secondary: #4e5d59;
+  --border-subtle: #dde1de;
+  --border-strong: #c5ccc7;
+  --font-heading: "Fraunces", Georgia, serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-color: var(--bg-primary);
+}
 
 section {
   width: 100%;
@@ -32,13 +66,13 @@ h3 {
 }
 
 h1 {
-  font-size: 3.2rem;
+  font-size: 3rem;
   font-weight: 600;
   line-height: 1.15;
 }
 
 h2 {
-  font-size: 2.2rem;
+  font-size: 2.1rem;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -59,30 +93,29 @@ p {
 
 button {
   font-family: var(--font-body);
-  transition: background-color 0.2s ease, border-color 0.2s ease,
-    transform 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   max-width: 100%;
 }
 
-button:hover {
-  transform: translateY(-1px);
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 /* ================================
-   REUSABLE STARTUP SURFACE CARD
+   FORMAL SURFACE CARD (NO GLOW)
 ================================ */
 
 .sp-card {
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  box-shadow: 0 2px 10px rgba(24, 63, 57, 0.04);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 10px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .sp-card:hover {
-  border-color: #c9d6cf;
-  box-shadow: 0 8px 24px rgba(24, 63, 57, 0.07);
+  border-color: #b8c4be;
+  background-color: #fcfcfa;
 }
 
 /* ================================
@@ -91,11 +124,11 @@ button:hover {
 
 @media (max-width: 768px) {
   h1 {
-    font-size: 2.25rem;
+    font-size: 2.2rem;
   }
 
   h2 {
-    font-size: 1.7rem;
+    font-size: 1.65rem;
   }
 
   .container {
@@ -105,11 +138,11 @@ button:hover {
 
 @media (max-width: 480px) {
   h1 {
-    font-size: 1.95rem;
+    font-size: 1.85rem;
   }
 
   h2 {
-    font-size: 1.45rem;
+    font-size: 1.4rem;
   }
 
   .container {

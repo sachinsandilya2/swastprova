@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -9,6 +9,7 @@ import {
 
 // Components
 import Navbar from "./components/Navbar";
+import SplashScreen from "./components/SplashScreen";
 
 // Main Pages
 import Home from "./pages/Home";
@@ -17,7 +18,7 @@ import Health from "./pages/Health";
 import MentalHealth from "./pages/MentalHealth";
 import Psychologists from "./pages/Psychologists";
 import Mentors from "./pages/Mentors";
-import LiveChat from "./pages/LiveChat";
+import LiveChat from "./pages/livechat";
 import Progress from "./pages/Progress";
 import Articles from "./pages/Articles";
 import Community from "./pages/Community";
@@ -43,7 +44,6 @@ import ProtectionSupport from "./pages/ProtectionSupport";
 // Authentication
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import OTP from "./pages/OTP";
 
 // Provider Registration
 import MentorRegister from "./pages/MentorRegister";
@@ -67,8 +67,12 @@ function ScrollToTop() {
 }
 
 function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
     <BrowserRouter>
+      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
+
       <ScrollToTop />
 
       {/* ================= NAVBAR ================= */}
@@ -84,8 +88,6 @@ function App() {
         <Route path="/mentors" element={<Mentors />} />
 
         {/* ================= LIVE CHAT ================= */}
-        <Route path="/LiveChat" element={<LiveChat />} />
-        <Route path="/liveChat" element={<LiveChat />} />
         <Route path="/livechat" element={<LiveChat />} />
 
         {/* ================= AI MENTAL HEALTH ASSESSMENT ================= */}
@@ -121,7 +123,6 @@ function App() {
         {/* ================= AUTHENTICATION ================= */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/verify-otp" element={<OTP />} />
 
         {/* ================= PROVIDER REGISTRATION ================= */}
         <Route path="/mentor-register" element={<MentorRegister />} />

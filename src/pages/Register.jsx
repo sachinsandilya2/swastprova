@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  createUserWithEmailAndPassword,
+  updateProfile,
+  GoogleAuthProvider,
+  signInWithPopup,
+} from "firebase/auth";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
-
-const API_URL =
-  import.meta.env.VITE_API_URL || "https://swastprova-2.onrender.com";
-
-const ADMIN_EMAIL = "swastprova@gmail.com";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -25,6 +25,7 @@ const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -40,6 +41,9 @@ const Register = () => {
     setMessage("");
   };
 
+  // =========================
+  // DIRECT EMAIL REGISTRATION (NO OTP)
+  // =========================
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -65,7 +69,12 @@ const Register = () => {
       return;
     }
 
-    if (!age.toString().trim() || Number.isNaN(numericAge) || numericAge < 10 || numericAge > 110) {
+    if (
+      !age.toString().trim() ||
+      Number.isNaN(numericAge) ||
+      numericAge < 10 ||
+      numericAge > 110
+    ) {
       setError("Please enter a valid age between 10 and 110.");
       return;
     }
@@ -108,82 +117,44 @@ const Register = () => {
         displayName: cleanName,
       });
 
-      // 3. Save User Profile (Age, Gender, City) in Firestore
-      await setDoc(
-        doc(db, "users", user.uid),
-        {
+      // 3. Save User Profile in Firestore
+      const userData = {
+        uid: user.uid,
+        name: cleanName,
+        fullName: cleanName,
+        email: cleanEmail,
+        age: String(numericAge),
+        gender,
+        nearCity: cleanCity,
+        role: "member",
+        verified: true,
+        createdAt: serverTimestamp(),
+      };
+
+      await setDoc(doc(db, "users", user.uid), userData, { merge: true });
+
+      // 4. Save locally so Navbar & Profile update immediately
+      localStorage.setItem(
+        "swastprovaUser",
+        JSON.stringify({
           uid: user.uid,
+          name: cleanName,
           fullName: cleanName,
           email: cleanEmail,
           age: String(numericAge),
           gender,
           nearCity: cleanCity,
           role: "member",
-          createdAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-
-      // 4. Send Backend Verification OTP + Notify swastprova@gmail.com
-      const response = await fetch(`${API_URL}/register/send-otp`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          adminEmail: ADMIN_EMAIL,
-          name: cleanName,
-          email: cleanEmail,
-          age: String(numericAge),
-          gender,
-          nearCity: cleanCity,
-          password,
-        }),
-      });
-
-      const responseText = await response.text();
-      let data;
-
-      try {
-        data = JSON.parse(responseText);
-      } catch {
-        throw new Error("Server returned an invalid response.");
-      }
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Unable to send OTP.");
-      }
-
-      // 5. Save Temporary Registration Data
-      sessionStorage.setItem(
-        "swastprovaRegistration",
-        JSON.stringify({
-          name: cleanName,
-          email: cleanEmail,
-          age: String(numericAge),
-          gender,
-          nearCity: cleanCity,
-          password,
-          firebaseUid: user.uid,
+          verified: true,
         })
       );
 
-      sessionStorage.setItem("swastprovaOTPEmail", cleanEmail);
-      sessionStorage.setItem("swastprovaFirebaseUid", user.uid);
-
-      // 6. Success Feedback & Redirect to OTP Page
-      setMessage(
-        "Account created successfully. OTP has been sent to your email."
-      );
+      // 5. Instant Access Redirect (No OTP)
+      setMessage("Account created! Your profile is ready. Redirecting...");
 
       setTimeout(() => {
-        navigate("/verify-otp", {
-          state: {
-            email: cleanEmail,
-            firebaseUid: user.uid,
-          },
-        });
-      }, 700);
+        navigate("/profile");
+      }, 600);
     } catch (err) {
       console.error("REGISTER ERROR:", err);
 
@@ -200,6 +171,66 @@ const Register = () => {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  // =========================
+  // GOOGLE 1-CLICK REGISTER / LOGIN
+  // =========================
+  const handleGoogleSignUp = async () => {
+    setError("");
+    setMessage("");
+
+    try {
+      setGoogleLoading(true);
+
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userRef = doc(db, "users", user.uid);
+      const userSnapshot = await getDoc(userRef);
+
+      let userData;
+
+      if (userSnapshot.exists()) {
+        userData = {
+          uid: user.uid,
+          email: user.email,
+          name: user.displayName || "",
+          photoURL: user.photoURL || "",
+          ...userSnapshot.data(),
+        };
+      } else {
+        userData = {
+          uid: user.uid,
+          email: user.email,
+          name: user.displayName || "Swastprova User",
+          fullName: user.displayName || "Swastprova User",
+          photoURL: user.photoURL || "",
+          role: "member",
+          verified: true,
+          createdAt: serverTimestamp(),
+        };
+
+        await setDoc(userRef, userData, { merge: true });
+      }
+
+      localStorage.setItem("swastprovaUser", JSON.stringify(userData));
+      setMessage("Instant profile created! Redirecting...");
+
+      setTimeout(() => {
+        navigate("/profile");
+      }, 600);
+    } catch (err) {
+      console.error("GOOGLE SIGNUP ERROR:", err);
+      if (err.code === "auth/popup-closed-by-user") {
+        setError("Google sign-in popup was closed.");
+      } else {
+        setError(err.message || "Google sign-in failed. Please try again.");
+      }
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -229,8 +260,8 @@ const Register = () => {
 
           <div className="sp-reg-pillars">
             <span>✓ Private &amp; Secure</span>
+            <span>✓ Instant Access (No OTP)</span>
             <span>✓ Same-Gender Match</span>
-            <span>✓ Local &amp; Online Care</span>
           </div>
         </div>
 
@@ -241,7 +272,39 @@ const Register = () => {
           <div className="sp-reg-auth-header">
             <span className="sp-mobile-brand">SWASTPROVA</span>
             <h2>Create Account</h2>
-            <p>Fill in your details to get started with Swastprova.</p>
+            <p>Start instantly with Google or fill in your details below.</p>
+          </div>
+
+          {/* 1-CLICK GOOGLE BUTTON */}
+          <button
+            type="button"
+            onClick={handleGoogleSignUp}
+            disabled={googleLoading || loading}
+            className="sp-google-btn"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+              />
+            </svg>
+            {googleLoading ? "Connecting..." : "Continue with Google"}
+          </button>
+
+          <div className="sp-divider">
+            <span>or create with email</span>
           </div>
 
           <form onSubmit={handleSubmit} className="sp-reg-auth-form">
@@ -395,10 +458,10 @@ const Register = () => {
             {/* SUBMIT */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || googleLoading}
               className="sp-submit-btn"
             >
-              {loading ? "Creating Account..." : "Continue →"}
+              {loading ? "Creating Account..." : "Create Account →"}
             </button>
           </form>
 
@@ -415,8 +478,8 @@ const Register = () => {
           </div>
 
           <p className="sp-otp-note">
-            We&apos;ll send a 6-digit verification code to your email to confirm
-            your account.
+            Instant access enabled — no OTP verification required. Your profile
+            is ready immediately.
           </p>
         </div>
       </div>
@@ -528,7 +591,7 @@ const Register = () => {
         }
 
         .sp-reg-auth-header {
-          margin-bottom: 20px;
+          margin-bottom: 18px;
         }
 
         .sp-reg-auth-header h2 {
@@ -541,6 +604,53 @@ const Register = () => {
         .sp-reg-auth-header p {
           font-size: 0.92rem;
           color: #5c6e69;
+        }
+
+        .sp-google-btn {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          padding: 12px 16px;
+          border-radius: 10px;
+          border: 1px solid #cbd5cf;
+          background-color: #ffffff;
+          color: #1c2523;
+          font-size: 0.94rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .sp-google-btn:hover:not(:disabled) {
+          background-color: #f3f1ec;
+          border-color: #9db0a7;
+        }
+
+        .sp-google-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+
+        .sp-divider {
+          display: flex;
+          align-items: center;
+          text-align: center;
+          margin: 16px 0;
+          color: #7c8d88;
+          font-size: 0.8rem;
+        }
+
+        .sp-divider::before,
+        .sp-divider::after {
+          content: "";
+          flex: 1;
+          border-bottom: 1px solid #e3e0d8;
+        }
+
+        .sp-divider span {
+          padding: 0 12px;
         }
 
         .sp-reg-auth-form {
