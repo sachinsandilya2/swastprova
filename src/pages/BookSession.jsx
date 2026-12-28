@@ -229,6 +229,7 @@ function BookSession() {
         sessionFee,
         message: formData.message.trim(),
         status: "confirmed",
+        callStatus: "idle",
         createdAt: serverTimestamp(),
       });
 
@@ -1034,85 +1035,110 @@ function BookSession() {
         }
 
         .sp-req {
-          color: #b91c1c;
+          color: #dc2626;
         }
 
         .sp-field input,
         .sp-field select,
         .sp-field textarea {
           width: 100%;
-          padding: 12px 14px;
+          padding: 11px 13px;
           border-radius: 10px;
           border: 1px solid #cbd5cf;
-          background-color: #faf9f6;
-          font-size: 0.95rem;
+          background-color: #ffffff;
+          font-size: 0.92rem;
           color: #1c2523;
           outline: none;
           font-family: inherit;
-          box-sizing: border-box;
         }
 
         .sp-field input:focus,
         .sp-field select:focus,
         .sp-field textarea:focus {
           border-color: #183f39;
-          background-color: #ffffff;
-          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
         }
 
         .sp-field input:disabled {
-          background-color: #f1efe9;
+          background-color: #f3f1ec;
           color: #5c6e69;
           cursor: not-allowed;
         }
 
-        .sp-field textarea {
-          resize: vertical;
-          min-height: 90px;
-        }
-
         .sp-payment-box {
-          padding: 16px;
+          padding: 18px;
           border-radius: 12px;
-          border: 1px solid #cbd5cf;
-          background-color: #f8faf9;
+          border: 1px solid #e3e0d8;
+          background-color: #faf9f6;
         }
 
-        .sp-payment-box h4 {
+        .sp-payment-box.cash h4 {
+          margin: 6px 0 4px;
           font-family: "Fraunces", Georgia, serif;
-          font-size: 1.08rem;
+          font-size: 1.15rem;
           color: #183f39;
-          margin: 4px 0 6px;
         }
 
-        .sp-payment-box p {
-          font-size: 0.86rem;
+        .sp-payment-box.cash p {
+          margin: 0;
+          font-size: 0.88rem;
           color: #4e5d59;
           line-height: 1.5;
+        }
+
+        .sp-qr-panel {
+          margin-top: 12px;
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          padding: 14px;
+          border-radius: 10px;
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
+          flex-wrap: wrap;
+        }
+
+        .sp-qr-img {
+          width: 150px;
+          height: 150px;
+          border-radius: 8px;
+          border: 1px solid #e3e0d8;
+        }
+
+        .sp-qr-panel strong {
+          display: block;
+          font-size: 1rem;
+          color: #183f39;
+          margin-bottom: 4px;
+        }
+
+        .sp-qr-panel p {
           margin: 0;
+          font-size: 0.85rem;
+          color: #4e5d59;
+          line-height: 1.5;
         }
 
         .sp-upi-panel {
           margin-top: 12px;
-          padding: 12px 14px;
-          border-radius: 10px;
-          background-color: #ffffff;
-          border: 1px solid #d7e2dc;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 10px;
+          gap: 12px;
+          padding: 14px;
+          border-radius: 10px;
+          background-color: #ffffff;
+          border: 1px solid #e3e0d8;
           flex-wrap: wrap;
         }
 
         .sp-upi-panel span {
           display: block;
-          font-size: 0.78rem;
+          font-size: 0.8rem;
           color: #5c6e69;
         }
 
         .sp-upi-panel strong {
-          font-size: 0.98rem;
+          font-size: 1rem;
           color: #183f39;
         }
 
@@ -1127,33 +1153,11 @@ function BookSession() {
           cursor: pointer;
         }
 
-        .sp-qr-panel {
-          margin-top: 12px;
-          padding: 14px;
-          border-radius: 10px;
-          background-color: #ffffff;
-          border: 1px solid #d7e2dc;
-          display: flex;
-          align-items: center;
-          gap: 16px;
-          flex-wrap: wrap;
+        .sp-copy-btn:hover {
+          background-color: #d6e6dc;
         }
 
-        .sp-qr-img {
-          width: 130px;
-          height: 130px;
-          border-radius: 8px;
-          border: 1px solid #e3e0d8;
-        }
-
-        .sp-qr-panel strong {
-          display: block;
-          font-size: 0.98rem;
-          color: #183f39;
-          margin-bottom: 4px;
-        }
-
-        @media (max-width: 840px) {
+        @media (max-width: 860px) {
           .sp-book-grid {
             grid-template-columns: 1fr;
           }
@@ -1163,7 +1167,7 @@ function BookSession() {
           }
         }
 
-        @media (max-width: 560px) {
+        @media (max-width: 580px) {
           .sp-grid-2,
           .sp-mode-tabs {
             grid-template-columns: 1fr;
@@ -1171,7 +1175,7 @@ function BookSession() {
 
           .sp-provider-summary,
           .sp-book-form-card {
-            padding: 22px 18px;
+            padding: 20px;
           }
         }
       `}</style>
