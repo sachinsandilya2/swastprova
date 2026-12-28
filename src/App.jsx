@@ -50,9 +50,12 @@ import Register from "./pages/Register";
 import MentorRegister from "./pages/MentorRegister";
 import PsychologistRegister from "./pages/PsychologistRegister";
 
-// Booking & Appointment-Verified Voice/Video Call
+// Booking, Call Room, Billing & Notifications
 import BookSession from "./pages/BookSession";
 import LiveSupportCall from "./pages/LiveSupportCall";
+import CallRoom from "./pages/CallRoom";
+import Billing from "./pages/Billing";
+import Notifications from "./pages/Notifications";
 
 // Admin
 import AdminDashboard from "./pages/AdminDashboard";
@@ -133,9 +136,12 @@ function App() {
           element={<PsychologistRegister />}
         />
 
-        {/* ================= BOOKING & MY SESSIONS ================= */}
+        {/* ================= BOOKING, MY SESSIONS, CALL, BILLING & NOTIFICATIONS ================= */}
         <Route path="/book-session" element={<BookSession />} />
         <Route path="/my-sessions" element={<LiveSupportCall />} />
+        <Route path="/call-room" element={<CallRoom />} />
+        <Route path="/billing" element={<Billing />} />
+        <Route path="/notifications" element={<Notifications />} />
 
         {/* ================= ADMIN DASHBOARD ================= */}
         <Route path="/admin-dashboard" element={<AdminDashboard />} />
