@@ -9,6 +9,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import AdminBroadcast from "../components/AdminBroadcast";
 
 export default function AdminDashboard() {
   const [providers, setProviders] = useState([]);
@@ -206,6 +207,10 @@ export default function AdminDashboard() {
             <small>Active on directory</small>
           </div>
         </section>
+
+        {/* BROADCAST NOTIFICATION */}
+        <AdminBroadcast />
+
         {/* FILTER & SEARCH BAR */}
         <section className="sp-filter-bar">
           <input
@@ -866,4 +871,3 @@ function ProviderRow({ provider, updating, updateStatus, deleteProvider }) {
     </article>
   );
 }
-
