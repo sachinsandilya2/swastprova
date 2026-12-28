@@ -8,7 +8,7 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore";
-import { db } from "../firebase"; // agar firebase file kahin aur ho to path check kar lein
+import { db } from "../firebase";
 
 export default function CallBell({ providerEmail }) {
   const [incomingCall, setIncomingCall] = useState(null);
@@ -59,8 +59,13 @@ export default function CallBell({ providerEmail }) {
         audioRef.current.currentTime = 0;
       }
       setOpenPopup(false);
-      // Apne LiveSupportCall page ka exact route yahan check kar lein
-      navigate(`/live-support-call?roomId=${incomingCall.roomId}`);
+      const safeRoomId = incomingCall.roomId || `room_${incomingCall.id}`;
+      const mode = incomingCall.callMode || "video";
+      navigate(
+        `/call-room?roomId=${encodeURIComponent(safeRoomId)}&mode=${encodeURIComponent(
+          mode
+        )}&apptId=${encodeURIComponent(incomingCall.id)}`
+      );
     } catch (err) {
       console.error("Accept call error:", err);
     }
@@ -85,7 +90,6 @@ export default function CallBell({ providerEmail }) {
 
   return (
     <div style={{ position: "relative", display: "inline-block" }}>
-      {/* Optional ringtone: public/ringtone.mp3 rakh sakte hain */}
       <audio ref={audioRef} src="/ringtone.mp3" loop preload="auto" />
 
       <button
@@ -139,7 +143,10 @@ export default function CallBell({ providerEmail }) {
             📞 Incoming Call
           </p>
           <p style={{ margin: "0 0 12px", fontSize: "14px", color: "#374151" }}>
-            <strong>{incomingCall.customerName || incomingCall.callerName || "Patient"}</strong> is calling you.
+            <strong>
+              {incomingCall.customerName || incomingCall.callerName || "Patient"}
+            </strong>{" "}
+            is calling you.
           </p>
           <div style={{ display: "flex", gap: "8px" }}>
             <button
