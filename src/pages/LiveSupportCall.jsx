@@ -7,37 +7,30 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   updateDoc,
   where,
 } from "firebase/firestore";
-import { ZegoUIKitPrebuilt } from "@zegocloud/zego-uikit-prebuilt";
 import { auth, db } from "../firebase";
-
-// Loaded securely from your .env file
-const ZEGO_APP_ID = Number(import.meta.env.VITE_ZEGO_APP_ID);
-const ZEGO_SERVER_SECRET = import.meta.env.VITE_ZEGO_SERVER_SECRET || "";
 
 const LiveSupportCall = () => {
   const [currentUser, setCurrentUser] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeSession, setActiveSession] = useState(null);
-  const [callingSession, setCallingSession] = useState(null); // ringing state for patient
+  const [callingSession, setCallingSession] = useState(null);
   const [reportSuccess, setReportSuccess] = useState(false);
   const [callError, setCallError] = useState("");
 
-  const callContainerRef = useRef(null);
-  const zpInstanceRef = useRef(null);
+  // Chat History Modal State
+  const [historyAppt, setHistoryAppt] = useState(null);
+  const [historyMessages, setHistoryMessages] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
   const callUnsubRef = useRef(null);
-  const activeSessionRef = useRef(null);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-
-  useEffect(() => {
-    activeSessionRef.current = activeSession;
-  }, [activeSession]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -51,12 +44,7 @@ const LiveSupportCall = () => {
 
     return () => {
       unsub();
-      if (callUnsubRef.current) {
-        callUnsubRef.current();
-      }
-      if (zpInstanceRef.current) {
-        zpInstanceRef.current.destroy();
-      }
+      if (callUnsubRef.current) callUnsubRef.current();
     };
   }, [navigate]);
 
@@ -93,87 +81,40 @@ const LiveSupportCall = () => {
     }
   };
 
-  // Start ZegoCloud room directly
-  const startZegoCall = (appt) => {
-    if (!currentUser || !appt?.roomId) return;
-
-    if (!ZEGO_APP_ID || !ZEGO_SERVER_SECRET) {
-      setCallError(
-        "ZegoCloud keys missing in .env file. Please add VITE_ZEGO_APP_ID and VITE_ZEGO_SERVER_SECRET and restart the server."
-      );
-      return;
-    }
-
-    setCallError("");
+  // Redirect directly to /call-room with Video/Audio + Live Firestore Chat
+  const goToCallRoom = (appt) => {
+    if (!appt?.roomId) return;
     setCallingSession(null);
-    setReportSuccess(false);
-    setActiveSession(appt);
-
-    const displayName =
-      appt.userRoleInCall === "provider"
-        ? appt.providerName
-        : appt.customerName || "Swastprova Member";
-
-    setTimeout(() => {
-      if (!callContainerRef.current) return;
-
-      const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(
-        ZEGO_APP_ID,
-        ZEGO_SERVER_SECRET,
-        appt.roomId,
-        currentUser.uid,
-        displayName
-      );
-
-      const zp = ZegoUIKitPrebuilt.create(kitToken);
-      zpInstanceRef.current = zp;
-
-      zp.joinRoom({
-        container: callContainerRef.current,
-        scenario: {
-          mode: ZegoUIKitPrebuilt.OneONoneCall,
-        },
-        turnOnMicrophoneWhenJoining: true,
-        turnOnCameraWhenJoining: appt.callMode === "video",
-        showMyCameraToggleButton: appt.callMode === "video",
-        showScreenSharingButton: false,
-        showTextChat: true,
-        onLeaveRoom: () => {
-          leaveCall();
-        },
-      });
-    }, 100);
+    const mode = appt.callMode || "video";
+    navigate(
+      `/call-room?roomId=${encodeURIComponent(appt.roomId)}&mode=${encodeURIComponent(
+        mode
+      )}&apptId=${encodeURIComponent(appt.id)}`
+    );
   };
 
-  // When provider accepts from CallBell and navigates to /my-sessions?roomId=...
+  // If provider clicks Accept on CallBell and lands on /my-sessions?roomId=...
   useEffect(() => {
     const urlRoomId = searchParams.get("roomId");
-    if (!urlRoomId || appointments.length === 0 || activeSession) return;
+    if (!urlRoomId || appointments.length === 0) return;
 
     const matched = appointments.find((a) => a.roomId === urlRoomId);
     if (matched) {
-      startZegoCall(matched);
+      goToCallRoom(matched);
     }
-  }, [searchParams, appointments, activeSession]);
+  }, [searchParams, appointments]);
 
   // Handle Join / Call button click
   const handleJoinSession = async (appt) => {
     if (!currentUser || !appt.roomId) return;
 
-    if (!ZEGO_APP_ID || !ZEGO_SERVER_SECRET) {
-      setCallError(
-        "ZegoCloud keys missing in .env file. Please add VITE_ZEGO_APP_ID and VITE_ZEGO_SERVER_SECRET and restart the server."
-      );
-      return;
-    }
-
-    // If provider joins directly from My Sessions, enter room immediately
+    // Provider enters CallRoom immediately
     if (appt.userRoleInCall === "provider") {
-      startZegoCall(appt);
+      goToCallRoom(appt);
       return;
     }
 
-    // If customer/patient clicks, ring the doctor's CallBell first
+    // Patient rings provider's CallBell first
     try {
       setCallError("");
       setReportSuccess(false);
@@ -193,7 +134,7 @@ const LiveSupportCall = () => {
 
         if (data.callStatus === "accepted") {
           if (callUnsubRef.current) callUnsubRef.current();
-          startZegoCall(appt);
+          goToCallRoom(appt);
         } else if (data.callStatus === "declined") {
           if (callUnsubRef.current) callUnsubRef.current();
           setCallingSession(null);
@@ -226,48 +167,45 @@ const LiveSupportCall = () => {
     setCallingSession(null);
   };
 
-  const leaveCall = async () => {
-    if (callUnsubRef.current) {
-      callUnsubRef.current();
-      callUnsubRef.current = null;
+  // Open Chat History Modal from Firestore
+  const openChatHistory = async (appt) => {
+    if (!appt?.roomId) return;
+    setHistoryAppt(appt);
+    setHistoryMessages([]);
+    setHistoryLoading(true);
+    try {
+      const q = query(
+        collection(db, "callRooms", appt.roomId, "messages"),
+        orderBy("createdAt", "asc")
+      );
+      const snap = await getDocs(q);
+      setHistoryMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    } catch (err) {
+      console.error("Failed to load chat history:", err);
+    } finally {
+      setHistoryLoading(false);
     }
-    const currentAppt = activeSessionRef.current;
-    if (currentAppt?.id) {
-      try {
-        await updateDoc(doc(db, "appointments", currentAppt.id), {
-          callStatus: "idle",
-        });
-      } catch (err) {
-        console.error("Reset call status error:", err);
-      }
-    }
-    if (zpInstanceRef.current) {
-      zpInstanceRef.current.destroy();
-      zpInstanceRef.current = null;
-    }
-    setActiveSession(null);
   };
 
-  const handleReportMismatch = async () => {
-    if (!currentUser || !activeSession) return;
+  const handleReportMismatch = async (appt) => {
+    if (!currentUser || !appt) return;
     try {
       await addDoc(collection(db, "safetyReports"), {
-        appointmentId: activeSession.id,
-        roomId: activeSession.roomId,
+        appointmentId: appt.id,
+        roomId: appt.roomId,
         reportedBy: currentUser.uid,
         reason: "Gender mismatch or inappropriate conduct during booked call",
         createdAt: serverTimestamp(),
       });
-      await updateDoc(doc(db, "appointments", activeSession.id), {
+      await updateDoc(doc(db, "appointments", appt.id), {
         status: "flagged",
         callStatus: "idle",
       });
+      setReportSuccess(true);
+      fetchUserAppointments(currentUser);
     } catch (err) {
       console.error("Report error:", err);
     }
-    leaveCall();
-    setReportSuccess(true);
-    fetchUserAppointments(currentUser);
   };
 
   return (
@@ -277,8 +215,8 @@ const LiveSupportCall = () => {
           <span className="sp-sess-badge">Appointment-Verified Access</span>
           <h1>My Booked Support Sessions</h1>
           <p>
-            Private Voice and Video call rooms unlock only after a confirmed
-            appointment booking.
+            Join your live Video/Voice Call Room or review your saved chat history
+            anytime.
           </p>
         </div>
 
@@ -286,7 +224,7 @@ const LiveSupportCall = () => {
 
         {reportSuccess && (
           <div className="sp-sess-alert">
-            Safety report submitted and session disconnected.
+            Safety report submitted and session flagged.
           </div>
         )}
 
@@ -298,38 +236,22 @@ const LiveSupportCall = () => {
               Waiting for the specialist to answer your{" "}
               {callingSession.callMode === "video" ? "video" : "voice"} call.
             </p>
-            <button
-              type="button"
-              className="sp-sess-cancelbtn"
-              onClick={handleCancelCalling}
-            >
-              Cancel Call
-            </button>
-          </div>
-        ) : activeSession ? (
-          <div className="sp-sess-callbox">
-            <div className="sp-sess-topbar">
-              <div>
-                <strong>
-                  Session with{" "}
-                  {activeSession.userRoleInCall === "provider"
-                    ? activeSession.customerName
-                    : activeSession.providerName}
-                </strong>
-                <span>
-                  {activeSession.date} at {activeSession.time} •{" "}
-                  {activeSession.callMode?.toUpperCase()} CALL
-                </span>
-              </div>
+            <div className="sp-calling-actions">
               <button
                 type="button"
-                className="sp-sess-report"
-                onClick={handleReportMismatch}
+                className="sp-sess-joinbtn"
+                onClick={() => goToCallRoom(callingSession)}
               >
-                Report &amp; End Call
+                Open Call Room Directly
+              </button>
+              <button
+                type="button"
+                className="sp-sess-cancelbtn"
+                onClick={handleCancelCalling}
+              >
+                Cancel Call
               </button>
             </div>
-            <div ref={callContainerRef} className="sp-sess-zego" />
           </div>
         ) : loading ? (
           <div className="sp-sess-empty">Loading your appointments...</div>
@@ -337,9 +259,8 @@ const LiveSupportCall = () => {
           <div className="sp-sess-empty">
             <h3>No Booked Appointments Yet</h3>
             <p>
-              Direct random calls are disabled for safety. Book an appointment
-              with a same-gender mentor or specialist first to unlock your call
-              room.
+              Book an appointment with a mentor or psychologist first to unlock
+              your call room and chat history.
             </p>
             <Link to="/mentors" className="sp-sess-bookbtn">
               Browse Mentors &amp; Book Session
@@ -355,7 +276,7 @@ const LiveSupportCall = () => {
                       {appt.callMode === "video" ? "Video Call" : "Voice Call"}
                     </span>
                     <span className="tag-neutral">
-                      {appt.customerGender?.toUpperCase()} Matched
+                      {appt.customerGender?.toUpperCase() || "VERIFIED"} Matched
                     </span>
                     <span className="tag-status">{appt.status}</span>
                   </div>
@@ -371,6 +292,14 @@ const LiveSupportCall = () => {
                 </div>
 
                 <div className="sp-sess-actions">
+                  <button
+                    type="button"
+                    className="sp-sess-historybtn"
+                    onClick={() => openChatHistory(appt)}
+                  >
+                    Chat History
+                  </button>
+
                   {appt.status === "confirmed" ? (
                     <button
                       type="button"
@@ -384,12 +313,70 @@ const LiveSupportCall = () => {
                   ) : (
                     <span className="sp-sess-locked">Session Closed</span>
                   )}
+
+                  <button
+                    type="button"
+                    className="sp-sess-report-sm"
+                    onClick={() => handleReportMismatch(appt)}
+                  >
+                    Report
+                  </button>
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {/* CHAT HISTORY MODAL */}
+      {historyAppt && (
+        <div className="sp-hist-backdrop" onClick={() => setHistoryAppt(null)}>
+          <div className="sp-hist-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="sp-hist-header">
+              <div>
+                <h3>
+                  Chat History —{" "}
+                  {historyAppt.userRoleInCall === "provider"
+                    ? historyAppt.customerName
+                    : historyAppt.providerName}
+                </h3>
+                <small>
+                  {historyAppt.date} • {historyAppt.time}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="sp-hist-close"
+                onClick={() => setHistoryAppt(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="sp-hist-body">
+              {historyLoading ? (
+                <p className="sp-hist-empty">Loading chat messages...</p>
+              ) : historyMessages.length === 0 ? (
+                <p className="sp-hist-empty">
+                  Is session me abhi tak koi chat message nahi hai.
+                </p>
+              ) : (
+                historyMessages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`sp-hist-msg ${
+                      m.senderId === currentUser?.uid ? "mine" : ""
+                    }`}
+                  >
+                    <small>{m.senderName || "Member"}</small>
+                    <div>{m.text}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <style>{`
         .sp-sess-page {
@@ -399,7 +386,7 @@ const LiveSupportCall = () => {
           color: #1c2523;
         }
         .sp-sess-container {
-          max-width: 860px;
+          max-width: 880px;
           margin: 0 auto;
         }
         .sp-sess-header {
@@ -417,8 +404,8 @@ const LiveSupportCall = () => {
           margin-bottom: 10px;
         }
         .sp-sess-header h1 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 2rem;
+          font-family: Georgia, serif;
+          font-size: 1.95rem;
           color: #183f39;
           margin: 0 0 8px;
         }
@@ -426,45 +413,29 @@ const LiveSupportCall = () => {
           color: #4e5d59;
           font-size: 0.95rem;
         }
-        .sp-sess-empty {
-          background: #ffffff;
-          border: 1px solid #e3e0d8;
-          border-radius: 18px;
-          padding: 40px 24px;
-          text-align: center;
-        }
-        .sp-sess-empty h3 {
-          color: #183f39;
-          margin-bottom: 8px;
-        }
-        .sp-sess-empty p {
-          color: #5c6e69;
-          max-width: 480px;
-          margin: 0 auto 20px;
-        }
+        .sp-sess-empty,
         .sp-sess-calling {
           background: #ffffff;
           border: 1px solid #e3e0d8;
-          border-radius: 18px;
-          padding: 48px 24px;
+          border-radius: 14px;
+          padding: 40px 24px;
           text-align: center;
         }
         .sp-ring-pulse {
-          font-size: 3rem;
+          font-size: 2.8rem;
           margin-bottom: 12px;
         }
-        .sp-sess-calling h3 {
-          color: #183f39;
-          margin: 0 0 8px;
-        }
-        .sp-sess-calling p {
-          color: #5c6e69;
-          margin: 0 0 22px;
+        .sp-calling-actions {
+          display: flex;
+          justify-content: center;
+          gap: 12px;
+          flex-wrap: wrap;
+          margin-top: 16px;
         }
         .sp-sess-cancelbtn {
           padding: 11px 22px;
           border: none;
-          border-radius: 10px;
+          border-radius: 8px;
           background: #dc2626;
           color: #ffffff;
           font-weight: 700;
@@ -473,7 +444,7 @@ const LiveSupportCall = () => {
         .sp-sess-bookbtn {
           display: inline-block;
           padding: 12px 24px;
-          border-radius: 10px;
+          border-radius: 8px;
           background: #183f39;
           color: #ffffff;
           text-decoration: none;
@@ -487,8 +458,8 @@ const LiveSupportCall = () => {
         .sp-sess-card {
           background: #ffffff;
           border: 1px solid #e3e0d8;
-          border-radius: 16px;
-          padding: 20px 24px;
+          border-radius: 14px;
+          padding: 20px 22px;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -502,90 +473,57 @@ const LiveSupportCall = () => {
           flex-wrap: wrap;
         }
         .sp-sess-tags span {
-          font-size: 0.75rem;
+          font-size: 0.74rem;
           font-weight: 700;
           padding: 3px 10px;
           border-radius: 999px;
         }
-        .tag-green {
-          background: #e6efe9;
-          color: #183f39;
-        }
-        .tag-neutral {
-          background: #f1f5f9;
-          color: #334155;
-        }
-        .tag-status {
-          background: #dcfce7;
-          color: #166534;
-          text-transform: uppercase;
-        }
-        .sp-sess-info h3 {
-          margin: 0 0 6px;
-          font-size: 1.1rem;
-          color: #183f39;
-        }
-        .sp-sess-info p {
-          margin: 0;
-          font-size: 0.9rem;
-          color: #4e5d59;
+        .tag-green { background: #e6efe9; color: #183f39; }
+        .tag-neutral { background: #f1f5f9; color: #334155; }
+        .tag-status { background: #dcfce7; color: #166534; text-transform: uppercase; }
+        .sp-sess-info h3 { margin: 0 0 6px; font-size: 1.08rem; color: #183f39; }
+        .sp-sess-info p { margin: 0; font-size: 0.9rem; color: #4e5d59; }
+        .sp-sess-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
         }
         .sp-sess-joinbtn {
-          padding: 12px 20px;
+          padding: 10px 18px;
           border: none;
-          border-radius: 10px;
+          border-radius: 8px;
           background: #183f39;
           color: #ffffff;
           font-weight: 700;
           cursor: pointer;
         }
-        .sp-sess-joinbtn:hover {
-          background: #24574f;
+        .sp-sess-historybtn {
+          padding: 10px 14px;
+          border: 1px solid #cbd5cf;
+          border-radius: 8px;
+          background: #ffffff;
+          color: #183f39;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .sp-sess-report-sm {
+          padding: 10px 12px;
+          border: 1px solid #fecaca;
+          border-radius: 8px;
+          background: #fef2f2;
+          color: #b91c1c;
+          font-weight: 600;
+          cursor: pointer;
         }
         .sp-sess-locked {
           font-size: 0.85rem;
           font-weight: 700;
           color: #b91c1c;
         }
-        .sp-sess-callbox {
-          background: #ffffff;
-          border: 1px solid #e3e0d8;
-          border-radius: 16px;
-          overflow: hidden;
-        }
-        .sp-sess-topbar {
-          padding: 14px 18px;
-          background: #183f39;
-          color: #ffffff;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 10px;
-        }
-        .sp-sess-topbar strong {
-          display: block;
-        }
-        .sp-sess-topbar span {
-          font-size: 0.8rem;
-          opacity: 0.85;
-        }
-        .sp-sess-report {
-          padding: 8px 14px;
-          border: none;
-          border-radius: 8px;
-          background: #dc2626;
-          color: #ffffff;
-          font-weight: 700;
-          cursor: pointer;
-        }
-        .sp-sess-zego {
-          width: 100%;
-          height: 520px;
-        }
         .sp-sess-alert {
           padding: 12px 16px;
-          border-radius: 10px;
+          border-radius: 8px;
           background: #dcfce7;
           color: #166534;
           margin-bottom: 16px;
@@ -593,12 +531,82 @@ const LiveSupportCall = () => {
         }
         .sp-sess-error {
           padding: 12px 16px;
-          border-radius: 10px;
+          border-radius: 8px;
           background: #fef2f2;
           border: 1px solid #fecaca;
           color: #b91c1c;
           margin-bottom: 16px;
           font-weight: 600;
+        }
+        .sp-hist-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.45);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+          z-index: 2000;
+        }
+        .sp-hist-modal {
+          width: 100%;
+          max-width: 520px;
+          max-height: 80vh;
+          background: #faf9f6;
+          border-radius: 14px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+        }
+        .sp-hist-header {
+          background: #183f39;
+          color: #ffffff;
+          padding: 14px 18px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .sp-hist-header h3 { margin: 0; font-size: 1rem; }
+        .sp-hist-header small { opacity: 0.85; font-size: 0.78rem; }
+        .sp-hist-close {
+          background: transparent;
+          border: none;
+          color: #ffffff;
+          font-size: 1.2rem;
+          cursor: pointer;
+        }
+        .sp-hist-body {
+          padding: 16px;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          min-height: 220px;
+        }
+        .sp-hist-empty {
+          text-align: center;
+          color: #5c6e69;
+          margin: auto 0;
+        }
+        .sp-hist-msg {
+          max-width: 82%;
+          background: #e6efe9;
+          color: #1c2523;
+          padding: 8px 12px;
+          border-radius: 10px;
+          align-self: flex-start;
+        }
+        .sp-hist-msg.mine {
+          background: #183f39;
+          color: #ffffff;
+          align-self: flex-end;
+        }
+        .sp-hist-msg small {
+          display: block;
+          font-size: 0.7rem;
+          opacity: 0.8;
+          margin-bottom: 2px;
         }
       `}</style>
     </div>
