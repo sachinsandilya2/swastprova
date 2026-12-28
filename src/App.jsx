@@ -55,7 +55,6 @@ import BookSession from "./pages/BookSession";
 import LiveSupportCall from "./pages/LiveSupportCall";
 import CallRoom from "./pages/CallRoom";
 import Billing from "./pages/Billing";
-import Notifications from "./pages/Notifications";
 
 // Admin
 import AdminDashboard from "./pages/AdminDashboard";
@@ -141,8 +140,6 @@ function App() {
         <Route path="/my-sessions" element={<LiveSupportCall />} />
         <Route path="/call-room" element={<CallRoom />} />
         <Route path="/billing" element={<Billing />} />
-        <Route path="/notifications" element={<Notifications />} />
-
         {/* ================= ADMIN DASHBOARD ================= */}
         <Route path="/admin-dashboard" element={<AdminDashboard />} />
 
@@ -154,3 +151,4 @@ function App() {
 }
 
 export default App;
+
