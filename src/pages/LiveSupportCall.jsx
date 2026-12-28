@@ -4,6 +4,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDocs,
   onSnapshot,
@@ -83,11 +84,12 @@ const LiveSupportCall = () => {
 
   // Redirect directly to /call-room with Video/Audio + Live Firestore Chat
   const goToCallRoom = (appt) => {
-    if (!appt?.roomId) return;
+    if (!appt?.id) return;
+    const safeRoomId = appt.roomId || `room_${appt.id}`;
     setCallingSession(null);
     const mode = appt.callMode || "video";
     navigate(
-      `/call-room?roomId=${encodeURIComponent(appt.roomId)}&mode=${encodeURIComponent(
+      `/call-room?roomId=${encodeURIComponent(safeRoomId)}&mode=${encodeURIComponent(
         mode
       )}&apptId=${encodeURIComponent(appt.id)}`
     );
@@ -98,7 +100,9 @@ const LiveSupportCall = () => {
     const urlRoomId = searchParams.get("roomId");
     if (!urlRoomId || appointments.length === 0) return;
 
-    const matched = appointments.find((a) => a.roomId === urlRoomId);
+    const matched = appointments.find(
+      (a) => (a.roomId || `room_${a.id}`) === urlRoomId
+    );
     if (matched) {
       goToCallRoom(matched);
     }
@@ -106,7 +110,7 @@ const LiveSupportCall = () => {
 
   // Handle Join / Call button click
   const handleJoinSession = async (appt) => {
-    if (!currentUser || !appt.roomId) return;
+    if (!currentUser || !appt?.id) return;
 
     // Provider enters CallRoom immediately
     if (appt.userRoleInCall === "provider") {
@@ -169,13 +173,14 @@ const LiveSupportCall = () => {
 
   // Open Chat History Modal from Firestore
   const openChatHistory = async (appt) => {
-    if (!appt?.roomId) return;
+    if (!appt?.id) return;
+    const safeRoomId = appt.roomId || `room_${appt.id}`;
     setHistoryAppt(appt);
     setHistoryMessages([]);
     setHistoryLoading(true);
     try {
       const q = query(
-        collection(db, "callRooms", appt.roomId, "messages"),
+        collection(db, "callRooms", safeRoomId, "messages"),
         orderBy("createdAt", "asc")
       );
       const snap = await getDocs(q);
@@ -192,7 +197,7 @@ const LiveSupportCall = () => {
     try {
       await addDoc(collection(db, "safetyReports"), {
         appointmentId: appt.id,
-        roomId: appt.roomId,
+        roomId: appt.roomId || `room_${appt.id}`,
         reportedBy: currentUser.uid,
         reason: "Gender mismatch or inappropriate conduct during booked call",
         createdAt: serverTimestamp(),
@@ -205,6 +210,23 @@ const LiveSupportCall = () => {
       fetchUserAppointments(currentUser);
     } catch (err) {
       console.error("Report error:", err);
+    }
+  };
+
+  // Remove session from Firestore and UI
+  const handleRemoveSession = async (appt) => {
+    if (!appt?.id) return;
+    const confirmed = window.confirm(
+      "Kya aap is session ko apni list se remove karna chahte hain?"
+    );
+    if (!confirmed) return;
+
+    try {
+      await deleteDoc(doc(db, "appointments", appt.id));
+      setAppointments((prev) => prev.filter((item) => item.id !== appt.id));
+    } catch (err) {
+      console.error("Failed to remove session:", err);
+      setCallError("Session remove nahi ho saka. Dubara koshish karein.");
     }
   };
 
@@ -320,6 +342,14 @@ const LiveSupportCall = () => {
                     onClick={() => handleReportMismatch(appt)}
                   >
                     Report
+                  </button>
+
+                  <button
+                    type="button"
+                    className="sp-sess-removebtn"
+                    onClick={() => handleRemoveSession(appt)}
+                  >
+                    Remove
                   </button>
                 </div>
               </div>
@@ -515,6 +545,20 @@ const LiveSupportCall = () => {
           color: #b91c1c;
           font-weight: 600;
           cursor: pointer;
+        }
+        .sp-sess-removebtn {
+          padding: 10px 12px;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          background: #f9fafb;
+          color: #4b5563;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .sp-sess-removebtn:hover {
+          background: #fee2e2;
+          border-color: #fca5a5;
+          color: #b91c1c;
         }
         .sp-sess-locked {
           font-size: 0.85rem;
