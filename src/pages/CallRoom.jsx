@@ -30,6 +30,7 @@ const CallRoom = () => {
 
   const containerRef = useRef(null);
   const zpRef = useRef(null);
+  const chatEndRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -47,7 +48,9 @@ const CallRoom = () => {
   useEffect(() => {
     if (!currentUser || !roomId) return;
     if (!ZEGO_APP_ID || !ZEGO_SERVER_SECRET) {
-      setError("ZegoCloud keys missing in .env (VITE_ZEGO_APP_ID / VITE_ZEGO_SERVER_SECRET).");
+      setError(
+        "ZegoCloud keys missing in .env (VITE_ZEGO_APP_ID / VITE_ZEGO_SERVER_SECRET)."
+      );
       return;
     }
 
@@ -71,7 +74,8 @@ const CallRoom = () => {
       turnOnMicrophoneWhenJoining: true,
       turnOnCameraWhenJoining: callMode === "video",
       showMyCameraToggleButton: callMode === "video",
-      showTextChat: false, // Using our own working Firestore chat on the right
+      showTextChat: false,
+      showPreJoinView: true,
       onLeaveRoom: async () => {
         if (apptId) {
           await updateDoc(doc(db, "appointments", apptId), {
@@ -97,30 +101,48 @@ const CallRoom = () => {
       collection(db, "callRooms", roomId, "messages"),
       orderBy("createdAt", "asc")
     );
-    const unsub = onSnapshot(q, (snap) => {
-      setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      (err) => {
+        console.error("Chat sync error:", err);
+      }
+    );
     return () => unsub();
   }, [roomId]);
+
+  // Auto-scroll to latest message
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const sendMessage = async (e) => {
     e.preventDefault();
     if (!text.trim() || !currentUser || !roomId) return;
     const msg = text.trim();
     setText("");
-    await addDoc(collection(db, "callRooms", roomId, "messages"), {
-      text: msg,
-      senderId: currentUser.uid,
-      senderName: currentUser.displayName || currentUser.email?.split("@")[0] || "User",
-      createdAt: serverTimestamp(),
-    });
+    try {
+      await addDoc(collection(db, "callRooms", roomId, "messages"), {
+        text: msg,
+        senderId: currentUser.uid,
+        senderName:
+          currentUser.displayName || currentUser.email?.split("@")[0] || "User",
+        createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      console.error("Failed to send message:", err);
+    }
   };
 
   if (!roomId) {
     return (
       <div style={{ padding: "40px", textAlign: "center" }}>
         <h2>Invalid Call Room</h2>
-        <button onClick={() => navigate("/my-sessions")}>Go Back to My Sessions</button>
+        <button onClick={() => navigate("/my-sessions")}>
+          Go Back to My Sessions
+        </button>
       </div>
     );
   }
@@ -131,7 +153,7 @@ const CallRoom = () => {
         {error ? (
           <div style={{ color: "#fff", padding: "24px" }}>{error}</div>
         ) : (
-          <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+          <div ref={containerRef} className="sp-zego-container" />
         )}
       </div>
 
@@ -141,12 +163,15 @@ const CallRoom = () => {
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`sp-chat-msg ${m.senderId === currentUser?.uid ? "mine" : ""}`}
+              className={`sp-chat-msg ${
+                m.senderId === currentUser?.uid ? "mine" : ""
+              }`}
             >
               <small>{m.senderName}</small>
               <div>{m.text}</div>
             </div>
           ))}
+          <div ref={chatEndRef} />
         </div>
         <form onSubmit={sendMessage} className="sp-chat-form">
           <input
@@ -169,7 +194,13 @@ const CallRoom = () => {
         .sp-callroom-video {
           width: 100%;
           height: 100%;
-          overflow: hidden;
+          overflow: auto;
+          background: #111827;
+        }
+        .sp-zego-container {
+          width: 100%;
+          height: 100%;
+          min-height: 460px;
         }
         .sp-callroom-chat {
           display: flex;
@@ -177,6 +208,7 @@ const CallRoom = () => {
           background: #faf9f6;
           border-left: 1px solid #d1d5db;
           height: 100%;
+          min-height: 300px;
         }
         .sp-chat-head {
           padding: 14px 16px;
@@ -236,7 +268,16 @@ const CallRoom = () => {
         @media (max-width: 820px) {
           .sp-callroom-wrap {
             grid-template-columns: 1fr;
-            grid-template-rows: 55% 45%;
+            grid-template-rows: auto 360px;
+            height: auto;
+            min-height: calc(100vh - 68px);
+          }
+          .sp-callroom-video {
+            min-height: 460px;
+          }
+          .sp-callroom-chat {
+            border-left: none;
+            border-top: 1px solid #d1d5db;
           }
         }
       `}</style>
