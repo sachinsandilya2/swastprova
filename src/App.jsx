@@ -76,7 +76,7 @@ function App() {
 
       <ScrollToTop />
 
-      {/* ================= NAVBAR ================= */}
+      {/* ================= NAVBAR (CallBell is inside Navbar) ================= */}
       <Navbar />
 
       <Routes>

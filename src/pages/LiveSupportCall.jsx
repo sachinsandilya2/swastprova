@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+﻿import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import {
   addDoc,
   collection,
   doc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
@@ -23,12 +24,20 @@ const LiveSupportCall = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeSession, setActiveSession] = useState(null);
+  const [callingSession, setCallingSession] = useState(null); // ringing state for patient
   const [reportSuccess, setReportSuccess] = useState(false);
   const [callError, setCallError] = useState("");
 
   const callContainerRef = useRef(null);
   const zpInstanceRef = useRef(null);
+  const callUnsubRef = useRef(null);
+  const activeSessionRef = useRef(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    activeSessionRef.current = activeSession;
+  }, [activeSession]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -42,6 +51,9 @@ const LiveSupportCall = () => {
 
     return () => {
       unsub();
+      if (callUnsubRef.current) {
+        callUnsubRef.current();
+      }
       if (zpInstanceRef.current) {
         zpInstanceRef.current.destroy();
       }
@@ -81,8 +93,9 @@ const LiveSupportCall = () => {
     }
   };
 
-  const handleJoinSession = (appt) => {
-    if (!currentUser || !appt.roomId) return;
+  // Start ZegoCloud room directly
+  const startZegoCall = (appt) => {
+    if (!currentUser || !appt?.roomId) return;
 
     if (!ZEGO_APP_ID || !ZEGO_SERVER_SECRET) {
       setCallError(
@@ -92,6 +105,7 @@ const LiveSupportCall = () => {
     }
 
     setCallError("");
+    setCallingSession(null);
     setReportSuccess(false);
     setActiveSession(appt);
 
@@ -131,7 +145,102 @@ const LiveSupportCall = () => {
     }, 100);
   };
 
-  const leaveCall = () => {
+  // When provider accepts from CallBell and navigates to /my-sessions?roomId=...
+  useEffect(() => {
+    const urlRoomId = searchParams.get("roomId");
+    if (!urlRoomId || appointments.length === 0 || activeSession) return;
+
+    const matched = appointments.find((a) => a.roomId === urlRoomId);
+    if (matched) {
+      startZegoCall(matched);
+    }
+  }, [searchParams, appointments, activeSession]);
+
+  // Handle Join / Call button click
+  const handleJoinSession = async (appt) => {
+    if (!currentUser || !appt.roomId) return;
+
+    if (!ZEGO_APP_ID || !ZEGO_SERVER_SECRET) {
+      setCallError(
+        "ZegoCloud keys missing in .env file. Please add VITE_ZEGO_APP_ID and VITE_ZEGO_SERVER_SECRET and restart the server."
+      );
+      return;
+    }
+
+    // If provider joins directly from My Sessions, enter room immediately
+    if (appt.userRoleInCall === "provider") {
+      startZegoCall(appt);
+      return;
+    }
+
+    // If customer/patient clicks, ring the doctor's CallBell first
+    try {
+      setCallError("");
+      setReportSuccess(false);
+      setCallingSession(appt);
+
+      const apptRef = doc(db, "appointments", appt.id);
+      await updateDoc(apptRef, {
+        callStatus: "ringing",
+        callerName: appt.customerName || currentUser.displayName || "Patient",
+      });
+
+      if (callUnsubRef.current) callUnsubRef.current();
+
+      callUnsubRef.current = onSnapshot(apptRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+
+        if (data.callStatus === "accepted") {
+          if (callUnsubRef.current) callUnsubRef.current();
+          startZegoCall(appt);
+        } else if (data.callStatus === "declined") {
+          if (callUnsubRef.current) callUnsubRef.current();
+          setCallingSession(null);
+          setCallError(
+            `${appt.providerName} is busy right now. Please try again shortly.`
+          );
+        }
+      });
+    } catch (err) {
+      console.error("Failed to ring provider:", err);
+      setCallingSession(null);
+      setCallError("Could not ring the specialist. Please try again.");
+    }
+  };
+
+  const handleCancelCalling = async () => {
+    if (callUnsubRef.current) {
+      callUnsubRef.current();
+      callUnsubRef.current = null;
+    }
+    if (callingSession?.id) {
+      try {
+        await updateDoc(doc(db, "appointments", callingSession.id), {
+          callStatus: "idle",
+        });
+      } catch (err) {
+        console.error("Cancel call error:", err);
+      }
+    }
+    setCallingSession(null);
+  };
+
+  const leaveCall = async () => {
+    if (callUnsubRef.current) {
+      callUnsubRef.current();
+      callUnsubRef.current = null;
+    }
+    const currentAppt = activeSessionRef.current;
+    if (currentAppt?.id) {
+      try {
+        await updateDoc(doc(db, "appointments", currentAppt.id), {
+          callStatus: "idle",
+        });
+      } catch (err) {
+        console.error("Reset call status error:", err);
+      }
+    }
     if (zpInstanceRef.current) {
       zpInstanceRef.current.destroy();
       zpInstanceRef.current = null;
@@ -151,6 +260,7 @@ const LiveSupportCall = () => {
       });
       await updateDoc(doc(db, "appointments", activeSession.id), {
         status: "flagged",
+        callStatus: "idle",
       });
     } catch (err) {
       console.error("Report error:", err);
@@ -180,7 +290,23 @@ const LiveSupportCall = () => {
           </div>
         )}
 
-        {activeSession ? (
+        {callingSession ? (
+          <div className="sp-sess-calling">
+            <div className="sp-ring-pulse">📞</div>
+            <h3>Calling {callingSession.providerName}...</h3>
+            <p>
+              Waiting for the specialist to answer your{" "}
+              {callingSession.callMode === "video" ? "video" : "voice"} call.
+            </p>
+            <button
+              type="button"
+              className="sp-sess-cancelbtn"
+              onClick={handleCancelCalling}
+            >
+              Cancel Call
+            </button>
+          </div>
+        ) : activeSession ? (
           <div className="sp-sess-callbox">
             <div className="sp-sess-topbar">
               <div>
@@ -251,7 +377,9 @@ const LiveSupportCall = () => {
                       className="sp-sess-joinbtn"
                       onClick={() => handleJoinSession(appt)}
                     >
-                      Join {appt.callMode === "video" ? "Video" : "Voice"} Call
+                      {appt.userRoleInCall === "provider"
+                        ? `Join ${appt.callMode === "video" ? "Video" : "Voice"} Call`
+                        : `Call ${appt.callMode === "video" ? "(Video)" : "(Voice)"}`}
                     </button>
                   ) : (
                     <span className="sp-sess-locked">Session Closed</span>
@@ -313,6 +441,34 @@ const LiveSupportCall = () => {
           color: #5c6e69;
           max-width: 480px;
           margin: 0 auto 20px;
+        }
+        .sp-sess-calling {
+          background: #ffffff;
+          border: 1px solid #e3e0d8;
+          border-radius: 18px;
+          padding: 48px 24px;
+          text-align: center;
+        }
+        .sp-ring-pulse {
+          font-size: 3rem;
+          margin-bottom: 12px;
+        }
+        .sp-sess-calling h3 {
+          color: #183f39;
+          margin: 0 0 8px;
+        }
+        .sp-sess-calling p {
+          color: #5c6e69;
+          margin: 0 0 22px;
+        }
+        .sp-sess-cancelbtn {
+          padding: 11px 22px;
+          border: none;
+          border-radius: 10px;
+          background: #dc2626;
+          color: #ffffff;
+          font-weight: 700;
+          cursor: pointer;
         }
         .sp-sess-bookbtn {
           display: inline-block;

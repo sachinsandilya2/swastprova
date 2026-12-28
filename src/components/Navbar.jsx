@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import logo from "../assets/logo.png.jpg";
+import CallBell from "./CallBell";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -47,7 +48,6 @@ const Navbar = () => {
     return () => unsub();
   }, [location.pathname]);
 
-  // Close profile dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -116,66 +116,70 @@ const Navbar = () => {
           </Link>
 
           {currentUser ? (
-            <div className="sp-user-dropdown" ref={dropdownRef}>
-              <button
-                type="button"
-                className={`sp-user-trigger ${profileMenuOpen ? "open" : ""}`}
-                onClick={() => setProfileMenuOpen((prev) => !prev)}
-                aria-expanded={profileMenuOpen}
-                aria-label="Account menu"
-              >
-                {userPhoto ? (
-                  <img src={userPhoto} alt={displayName} />
-                ) : (
-                  <span className="sp-avatar-circle">{userInitial}</span>
-                )}
-                <span className="sp-user-fname">{firstName}</span>
-                <span className="sp-caret">▾</span>
-              </button>
+            <>
+              <CallBell providerEmail={currentUser?.email} />
 
-              {profileMenuOpen && (
-                <div className="sp-dropdown-card">
-                  <div className="sp-dd-header">
-                    <strong>{displayName}</strong>
-                    <small>{currentUser.email}</small>
+              <div className="sp-user-dropdown" ref={dropdownRef}>
+                <button
+                  type="button"
+                  className={`sp-user-trigger ${profileMenuOpen ? "open" : ""}`}
+                  onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  aria-expanded={profileMenuOpen}
+                  aria-label="Account menu"
+                >
+                  {userPhoto ? (
+                    <img src={userPhoto} alt={displayName} />
+                  ) : (
+                    <span className="sp-avatar-circle">{userInitial}</span>
+                  )}
+                  <span className="sp-user-fname">{firstName}</span>
+                  <span className="sp-caret">▾</span>
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="sp-dropdown-card">
+                    <div className="sp-dd-header">
+                      <strong>{displayName}</strong>
+                      <small>{currentUser.email}</small>
+                    </div>
+
+                    <Link
+                      to="/profile"
+                      className="sp-dd-item"
+                      onClick={closeMenus}
+                    >
+                      My Profile
+                    </Link>
+
+                    <Link
+                      to="/progress"
+                      className="sp-dd-item"
+                      onClick={closeMenus}
+                    >
+                      My Progress
+                    </Link>
+
+                    <Link
+                      to="/victim-case-dashboard"
+                      className="sp-dd-item"
+                      onClick={closeMenus}
+                    >
+                      Case Dashboard
+                    </Link>
+
+                    <div className="sp-dd-divider" />
+
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="sp-dd-logout"
+                    >
+                      Logout
+                    </button>
                   </div>
-
-                  <Link
-                    to="/profile"
-                    className="sp-dd-item"
-                    onClick={closeMenus}
-                  >
-                    My Profile
-                  </Link>
-
-                  <Link
-                    to="/progress"
-                    className="sp-dd-item"
-                    onClick={closeMenus}
-                  >
-                    My Progress
-                  </Link>
-
-                  <Link
-                    to="/victim-case-dashboard"
-                    className="sp-dd-item"
-                    onClick={closeMenus}
-                  >
-                    Case Dashboard
-                  </Link>
-
-                  <div className="sp-dd-divider" />
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="sp-dd-logout"
-                  >
-                    Logout
-                  </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </>
           ) : (
             <div className="sp-auth-pair">
               <Link to="/login" className="sp-login-btn">
@@ -188,21 +192,24 @@ const Navbar = () => {
           )}
         </div>
 
-        {/* MOBILE RIGHT CONTROLS (QUICK AVATAR + HAMBURGER) */}
+        {/* MOBILE RIGHT CONTROLS */}
         <div className="sp-mobile-right">
           {currentUser && (
-            <Link
-              to="/profile"
-              className="sp-mob-quick-avatar"
-              onClick={closeMenus}
-              aria-label="Open profile"
-            >
-              {userPhoto ? (
-                <img src={userPhoto} alt={displayName} />
-              ) : (
-                <span>{userInitial}</span>
-              )}
-            </Link>
+            <>
+              <CallBell providerEmail={currentUser?.email} />
+              <Link
+                to="/profile"
+                className="sp-mob-quick-avatar"
+                onClick={closeMenus}
+                aria-label="Open profile"
+              >
+                {userPhoto ? (
+                  <img src={userPhoto} alt={displayName} />
+                ) : (
+                  <span>{userInitial}</span>
+                )}
+              </Link>
+            </>
           )}
 
           <button
@@ -241,18 +248,10 @@ const Navbar = () => {
           </Link>
         )}
 
-        <Link
-          to="/"
-          className={isActive("/") ? "active" : ""}
-          onClick={closeMenus}
-        >
+        <Link to="/" className={isActive("/") ? "active" : ""} onClick={closeMenus}>
           Home
         </Link>
-        <Link
-          to="/health"
-          className={isActive("/health") ? "active" : ""}
-          onClick={closeMenus}
-        >
+        <Link to="/health" className={isActive("/health") ? "active" : ""} onClick={closeMenus}>
           Health
         </Link>
         <Link
@@ -262,11 +261,7 @@ const Navbar = () => {
         >
           Psychologists
         </Link>
-        <Link
-          to="/mentors"
-          className={isActive("/mentors") ? "active" : ""}
-          onClick={closeMenus}
-        >
+        <Link to="/mentors" className={isActive("/mentors") ? "active" : ""} onClick={closeMenus}>
           Mentors
         </Link>
         <Link
@@ -279,11 +274,7 @@ const Navbar = () => {
 
         <div className="sp-mob-divider" />
 
-        <Link
-          to="/psychologists"
-          className="sp-mob-support"
-          onClick={closeMenus}
-        >
+        <Link to="/psychologists" className="sp-mob-support" onClick={closeMenus}>
           Get Support →
         </Link>
 
@@ -300,11 +291,7 @@ const Navbar = () => {
             <Link to="/login" className="sp-mob-login" onClick={closeMenus}>
               Login
             </Link>
-            <Link
-              to="/register"
-              className="sp-mob-register"
-              onClick={closeMenus}
-            >
+            <Link to="/register" className="sp-mob-register" onClick={closeMenus}>
               Register
             </Link>
           </div>
@@ -322,7 +309,6 @@ const Navbar = () => {
           -webkit-backdrop-filter: blur(12px);
           border-bottom: 1px solid #e3e0d8;
         }
-
         .sp-nav-container {
           max-width: 1180px;
           margin: 0 auto;
@@ -332,8 +318,6 @@ const Navbar = () => {
           justify-content: space-between;
           gap: 18px;
         }
-
-        /* LOGO */
         .sp-nav-logo {
           display: flex;
           align-items: center;
@@ -346,7 +330,6 @@ const Navbar = () => {
           letter-spacing: -0.02em;
           white-space: nowrap;
         }
-
         .sp-nav-logo img {
           width: 38px;
           height: 38px;
@@ -354,14 +337,11 @@ const Navbar = () => {
           border-radius: 9px;
           border: 1px solid #e3e0d8;
         }
-
-        /* DESKTOP LINKS */
         .sp-nav-links {
           display: flex;
           align-items: center;
           gap: 24px;
         }
-
         .sp-nav-links a {
           position: relative;
           text-decoration: none;
@@ -372,12 +352,10 @@ const Navbar = () => {
           transition: color 0.2s ease;
           white-space: nowrap;
         }
-
         .sp-nav-links a:hover,
         .sp-nav-links a.active {
           color: #183f39;
         }
-
         .sp-nav-links a::after {
           content: "";
           position: absolute;
@@ -389,24 +367,19 @@ const Navbar = () => {
           background-color: #183f39;
           transition: width 0.22s ease;
         }
-
         .sp-nav-links a:hover::after,
         .sp-nav-links a.active::after {
           width: 100%;
         }
-
         .sp-live-link {
           color: #183f39 !important;
           font-weight: 700 !important;
         }
-
-        /* DESKTOP RIGHT ACTIONS */
         .sp-nav-actions {
           display: flex;
           align-items: center;
           gap: 12px;
         }
-
         .sp-support-btn {
           padding: 9px 17px;
           border-radius: 10px;
@@ -417,17 +390,14 @@ const Navbar = () => {
           font-weight: 600;
           white-space: nowrap;
         }
-
         .sp-support-btn:hover {
           background-color: #24574f;
         }
-
         .sp-auth-pair {
           display: flex;
           align-items: center;
           gap: 8px;
         }
-
         .sp-login-btn {
           padding: 8px 14px;
           border: 1px solid #cbd5cf;
@@ -439,7 +409,6 @@ const Navbar = () => {
           font-weight: 600;
           white-space: nowrap;
         }
-
         .sp-register-btn {
           padding: 8px 14px;
           border-radius: 10px;
@@ -451,12 +420,9 @@ const Navbar = () => {
           font-weight: 700;
           white-space: nowrap;
         }
-
-        /* USER DROPDOWN PILL */
         .sp-user-dropdown {
           position: relative;
         }
-
         .sp-user-trigger {
           display: inline-flex;
           align-items: center;
@@ -471,13 +437,11 @@ const Navbar = () => {
           cursor: pointer;
           transition: border-color 0.2s ease, background-color 0.2s ease;
         }
-
         .sp-user-trigger:hover,
         .sp-user-trigger.open {
           border-color: #183f39;
           background-color: #f4f7f5;
         }
-
         .sp-user-trigger img,
         .sp-avatar-circle {
           width: 30px;
@@ -485,7 +449,6 @@ const Navbar = () => {
           border-radius: 50%;
           object-fit: cover;
         }
-
         .sp-avatar-circle {
           background-color: #183f39;
           color: #ffffff;
@@ -495,19 +458,16 @@ const Navbar = () => {
           align-items: center;
           justify-content: center;
         }
-
         .sp-user-fname {
           max-width: 90px;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
-
         .sp-caret {
           font-size: 0.75rem;
           color: #5c6e69;
         }
-
         .sp-dropdown-card {
           position: absolute;
           right: 0;
@@ -520,19 +480,16 @@ const Navbar = () => {
           box-shadow: 0 14px 34px rgba(24, 63, 57, 0.12);
           z-index: 1200;
         }
-
         .sp-dd-header {
           padding: 10px 12px;
           border-bottom: 1px solid #f1efe9;
           margin-bottom: 6px;
         }
-
         .sp-dd-header strong {
           display: block;
           font-size: 0.92rem;
           color: #1c2523;
         }
-
         .sp-dd-header small {
           display: block;
           font-size: 0.78rem;
@@ -541,7 +498,6 @@ const Navbar = () => {
           text-overflow: ellipsis;
           white-space: nowrap;
         }
-
         .sp-dd-item {
           display: block;
           padding: 9px 12px;
@@ -551,18 +507,15 @@ const Navbar = () => {
           font-size: 0.88rem;
           font-weight: 600;
         }
-
         .sp-dd-item:hover {
           background-color: #e6efe9;
           color: #183f39;
         }
-
         .sp-dd-divider {
           height: 1px;
           background-color: #f1efe9;
           margin: 6px 0;
         }
-
         .sp-dd-logout {
           width: 100%;
           text-align: left;
@@ -575,18 +528,14 @@ const Navbar = () => {
           font-weight: 600;
           cursor: pointer;
         }
-
         .sp-dd-logout:hover {
           background-color: #fef2f2;
         }
-
-        /* MOBILE CONTROLS */
         .sp-mobile-right {
           display: none;
           align-items: center;
           gap: 10px;
         }
-
         .sp-mob-quick-avatar {
           width: 38px;
           height: 38px;
@@ -602,13 +551,11 @@ const Navbar = () => {
           justify-content: center;
           overflow: hidden;
         }
-
         .sp-mob-quick-avatar img {
           width: 100%;
           height: 100%;
           object-fit: cover;
         }
-
         .sp-mobile-toggle {
           width: 42px;
           height: 42px;
@@ -623,7 +570,6 @@ const Navbar = () => {
           justify-content: center;
           gap: 5px;
         }
-
         .sp-mobile-toggle span {
           display: block;
           width: 21px;
@@ -632,43 +578,28 @@ const Navbar = () => {
           background-color: #1c2523;
           transition: transform 0.22s ease, opacity 0.22s ease;
         }
-
         .sp-mobile-toggle.open span:nth-child(1) {
           transform: translateY(7px) rotate(45deg);
         }
-
         .sp-mobile-toggle.open span:nth-child(2) {
           opacity: 0;
         }
-
         .sp-mobile-toggle.open span:nth-child(3) {
           transform: translateY(-7px) rotate(-45deg);
         }
-
         .sp-mobile-drawer {
           display: none;
         }
-
         @media (max-width: 980px) {
-          .sp-nav-links {
-            gap: 15px;
-          }
-
-          .sp-nav-links a {
-            font-size: 0.85rem;
-          }
+          .sp-nav-links { gap: 15px; }
+          .sp-nav-links a { font-size: 0.85rem; }
         }
-
         @media (max-width: 820px) {
           .sp-nav-links,
           .sp-nav-actions {
             display: none;
           }
-
-          .sp-mobile-right {
-            display: flex;
-          }
-
+          .sp-mobile-right { display: flex; }
           .sp-mobile-drawer {
             display: flex;
             flex-direction: column;
@@ -680,14 +611,12 @@ const Navbar = () => {
             border-top: 1px solid transparent;
             transition: max-height 0.3s ease, opacity 0.2s ease, padding 0.3s ease;
           }
-
           .sp-mobile-drawer.show {
             max-height: 600px;
             opacity: 1;
             padding: 14px 18px 22px;
             border-top-color: #e3e0d8;
           }
-
           .sp-mob-profile-banner {
             display: flex;
             align-items: center;
@@ -700,31 +629,26 @@ const Navbar = () => {
             text-decoration: none;
             color: #183f39;
           }
-
           .sp-mob-banner-left {
             display: flex;
             align-items: center;
             gap: 11px;
           }
-
           .sp-mob-banner-left img {
             width: 36px;
             height: 36px;
             border-radius: 50%;
             object-fit: cover;
           }
-
           .sp-mob-banner-left strong {
             display: block;
             font-size: 0.94rem;
           }
-
           .sp-mob-banner-left small {
             display: block;
             font-size: 0.78rem;
             color: #24574f;
           }
-
           .sp-mobile-drawer > a:not(.sp-mob-profile-banner):not(.sp-mob-support) {
             padding: 11px 12px;
             border-radius: 9px;
@@ -733,18 +657,15 @@ const Navbar = () => {
             font-size: 0.95rem;
             font-weight: 600;
           }
-
           .sp-mobile-drawer > a.active {
             background-color: #e6efe9;
             color: #183f39;
           }
-
           .sp-mob-divider {
             height: 1px;
             background-color: #e3e0d8;
             margin: 10px 0 12px;
           }
-
           .sp-mob-support {
             padding: 12px;
             border-radius: 10px;
@@ -755,7 +676,6 @@ const Navbar = () => {
             font-weight: 600;
             margin-bottom: 10px;
           }
-
           .sp-mob-logout-full {
             width: 100%;
             padding: 11px;
@@ -767,13 +687,11 @@ const Navbar = () => {
             font-weight: 600;
             cursor: pointer;
           }
-
           .sp-mob-auth-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
           }
-
           .sp-mob-login,
           .sp-mob-register {
             padding: 11px;
@@ -783,13 +701,11 @@ const Navbar = () => {
             font-size: 0.9rem;
             font-weight: 600;
           }
-
           .sp-mob-login {
             background-color: #ffffff;
             border: 1px solid #cbd5cf;
             color: #1c2523;
           }
-
           .sp-mob-register {
             background-color: #e6efe9;
             border: 1px solid #c3d9ce;
