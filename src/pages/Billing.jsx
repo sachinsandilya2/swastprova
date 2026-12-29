@@ -1,10 +1,10 @@
 ﻿import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
-const DEFAULT_FEE = 299; // Fallback amount in INR if fee is not saved in Firestore
+const DEFAULT_FEE = 500; // Fallback amount in INR if sessionFee is not saved
 
 const Billing = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -59,7 +59,9 @@ const Billing = () => {
   };
 
   const getAmount = (appt) => {
-    const raw = Number(appt.fee || appt.amount || appt.price || DEFAULT_FEE);
+    const raw = Number(
+      appt.sessionFee || appt.fee || appt.amount || appt.price || DEFAULT_FEE
+    );
     return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_FEE;
   };
 
@@ -68,6 +70,22 @@ const Billing = () => {
     setTimeout(() => {
       window.print();
     }, 200);
+  };
+
+  const handleDeleteBill = async (appt) => {
+    if (!appt?.id) return;
+    const confirmed = window.confirm(
+      "Kya aap is bill / appointment record ko permanently delete karna chahte hain?"
+    );
+    if (!confirmed) return;
+    try {
+      await deleteDoc(doc(db, "appointments", appt.id));
+      setAppointments((prev) => prev.filter((item) => item.id !== appt.id));
+      if (selectedBill?.id === appt.id) setSelectedBill(null);
+    } catch (err) {
+      console.error("Delete bill error:", err);
+      alert("Record delete nahi ho saka. Dubara koshish karein.");
+    }
   };
 
   return (
@@ -101,14 +119,20 @@ const Billing = () => {
               <div>
                 <small>Billed To</small>
                 <strong>
-                  {selectedBill.customerName || currentUser?.displayName || "Member"}
+                  {selectedBill.customerName ||
+                    currentUser?.displayName ||
+                    "Member"}
                 </strong>
-                <span>{currentUser?.email}</span>
+                <span>{selectedBill.customerEmail || currentUser?.email}</span>
               </div>
               <div>
                 <small>Specialist / Provider</small>
-                <strong>{selectedBill.providerName || "Swastprova Specialist"}</strong>
-                <span>{selectedBill.providerRole || "Mentor / Psychologist"}</span>
+                <strong>
+                  {selectedBill.providerName || "Swastprova Specialist"}
+                </strong>
+                <span>
+                  {selectedBill.providerRole || "Mentor / Psychologist"}
+                </span>
               </div>
             </div>
 
@@ -117,6 +141,7 @@ const Billing = () => {
                 <tr>
                   <th>Session Details</th>
                   <th>Schedule</th>
+                  <th>Payment</th>
                   <th>Status</th>
                   <th style={{ textAlign: "right" }}>Amount (₹)</th>
                 </tr>
@@ -124,12 +149,20 @@ const Billing = () => {
               <tbody>
                 <tr>
                   <td>
-                    {selectedBill.callMode === "video"
+                    {selectedBill.sessionType === "offline"
+                      ? `Offline In-Person (${selectedBill.customerCity || "City"})`
+                      : selectedBill.callMode === "video"
                       ? "Video Consultation"
                       : "Voice Consultation"}
                   </td>
                   <td>
                     {selectedBill.date || "N/A"} • {selectedBill.time || "N/A"}
+                  </td>
+                  <td style={{ textTransform: "uppercase" }}>
+                    {selectedBill.paymentMethod || "UPI"}
+                    {selectedBill.transactionId
+                      ? ` (UTR: ${selectedBill.transactionId})`
+                      : ""}
                   </td>
                   <td style={{ textTransform: "uppercase" }}>
                     {selectedBill.status || "confirmed"}
@@ -197,7 +230,11 @@ const Billing = () => {
                     <div className="sp-bill-tags">
                       <span className="tag-green">₹{getAmount(appt)}</span>
                       <span className="tag-neutral">
-                        {appt.callMode === "video" ? "Video Call" : "Voice Call"}
+                        {appt.sessionType === "offline"
+                          ? "Offline (Cash)"
+                          : appt.callMode === "video"
+                          ? "Video Call"
+                          : "Voice Call"}
                       </span>
                       <span className="tag-status">
                         {appt.status || "confirmed"}
@@ -214,13 +251,22 @@ const Billing = () => {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    className="sp-btn-primary"
-                    onClick={() => handleDownloadInvoice(appt)}
-                  >
-                    Download Bill (₹)
-                  </button>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="sp-btn-primary"
+                      onClick={() => handleDownloadInvoice(appt)}
+                    >
+                      Download Bill (₹)
+                    </button>
+                    <button
+                      type="button"
+                      className="sp-btn-delete"
+                      onClick={() => handleDeleteBill(appt)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -333,6 +379,19 @@ const Billing = () => {
           color: #1c2523;
           font-weight: 600;
           cursor: pointer;
+        }
+        .sp-btn-delete {
+          padding: 11px 14px;
+          border: 1px solid #fecaca;
+          border-radius: 10px;
+          background: #fef2f2;
+          color: #b91c1c;
+          font-weight: 600;
+          font-size: 0.88rem;
+          cursor: pointer;
+        }
+        .sp-btn-delete:hover {
+          background: #fee2e2;
         }
         .sp-bill-empty {
           background: #ffffff;

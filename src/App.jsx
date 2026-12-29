@@ -10,6 +10,7 @@ import {
 // Components
 import Navbar from "./components/Navbar";
 import SplashScreen from "./components/SplashScreen";
+import BroadcastListener from "./components/BroadcastListener";
 
 // Main Pages
 import Home from "./pages/Home";
@@ -80,6 +81,7 @@ function App() {
 
       {/* ================= NAVBAR (CallBell is inside Navbar) ================= */}
       <Navbar />
+      <BroadcastListener />
 
       <Routes>
         {/* ================= MAIN PAGES ================= */}
@@ -140,6 +142,7 @@ function App() {
         <Route path="/my-sessions" element={<LiveSupportCall />} />
         <Route path="/call-room" element={<CallRoom />} />
         <Route path="/billing" element={<Billing />} />
+
         {/* ================= ADMIN DASHBOARD ================= */}
         <Route path="/admin-dashboard" element={<AdminDashboard />} />
 
@@ -151,4 +154,3 @@ function App() {
 }
 
 export default App;
-

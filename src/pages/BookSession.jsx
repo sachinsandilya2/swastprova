@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "react-router-dom";
+﻿import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -43,17 +43,23 @@ function BookSession() {
     phone: "",
     nearCity: "",
     gender: providerGender || "male",
-    sessionType: "online", // "online" | "offline"
-    callMode: "audio", // "audio" | "video" (only for online)
+    sessionType: "online",
+    callMode: "audio",
     date: "",
     time: "",
-    paymentMethod: "upi", // online: "upi" | "qr", offline: "cash"
+    paymentMethod: "upi",
     transactionId: "",
     message: "",
   });
 
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
+
+  const isSelfBooking =
+    Boolean(currentUser?.email) &&
+    Boolean(providerEmail) &&
+    currentUser.email.toLowerCase().trim() ===
+      providerEmail.toLowerCase().trim();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -92,13 +98,8 @@ function BookSession() {
     setFormData((prev) => {
       const updated = { ...prev, [name]: value };
 
-      // Automatically enforce payment rules on sessionType switch
       if (name === "sessionType") {
-        if (value === "offline") {
-          updated.paymentMethod = "cash";
-        } else {
-          updated.paymentMethod = "upi";
-        }
+        updated.paymentMethod = value === "offline" ? "cash" : "upi";
       }
 
       return updated;
@@ -125,6 +126,14 @@ function BookSession() {
         message: "Please login first so we can confirm your session.",
       });
       setTimeout(() => navigate("/login"), 1200);
+      return;
+    }
+
+    if (isSelfBooking) {
+      setStatus({
+        type: "error",
+        message: "Aap apna khud ka session book nahi kar sakte.",
+      });
       return;
     }
 
@@ -188,7 +197,6 @@ function BookSession() {
       return;
     }
 
-    // Enforce strict payment method rule
     const finalPaymentMethod =
       formData.sessionType === "offline"
         ? "cash"
@@ -202,7 +210,6 @@ function BookSession() {
       const roomId =
         formData.sessionType === "online" ? `sp_appt_${Date.now()}` : "";
 
-      // 1. Save Confirmed Appointment in Firestore
       await addDoc(collection(db, "appointments"), {
         roomId,
         customerId: currentUser.uid,
@@ -233,7 +240,6 @@ function BookSession() {
         createdAt: serverTimestamp(),
       });
 
-      // 2. Send Email Confirmations (User + Provider + swastprova@gmail.com)
       const modeSummary =
         formData.sessionType === "online"
           ? `ONLINE (${formData.callMode.toUpperCase()} CALL | Room: ${roomId})`
@@ -276,13 +282,10 @@ function BookSession() {
 
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) {
-          console.warn(
-            "Booking saved, but email notification failed:",
-            data.message
-          );
+          console.warn("Booking saved, email failed:", data.message);
         }
       } catch (emailErr) {
-        console.warn("Booking saved, email service unreachable:", emailErr);
+        console.warn("Booking saved, email unreachable:", emailErr);
       }
 
       setStatus({
@@ -331,7 +334,6 @@ function BookSession() {
   return (
     <div className="sp-book-page">
       <div className="sp-container">
-        {/* ================= HEADER ================= */}
         <header className="sp-book-header">
           <div>
             <span className="sp-pill">1-ON-1 SESSION SCHEDULING</span>
@@ -343,7 +345,6 @@ function BookSession() {
               payment only).
             </p>
           </div>
-
           <button
             type="button"
             className="sp-btn-secondary"
@@ -353,9 +354,7 @@ function BookSession() {
           </button>
         </header>
 
-        {/* ================= MAIN SPLIT GRID ================= */}
         <div className="sp-book-grid">
-          {/* LEFT: PROVIDER SUMMARY */}
           <aside className="sp-provider-summary">
             <div className="sp-prov-top">
               <div className="sp-prov-avatar">{initials || "P"}</div>
@@ -370,7 +369,6 @@ function BookSession() {
                 <span>Session Fee</span>
                 <strong>₹{sessionFee}</strong>
               </div>
-
               <div className="sp-prov-row">
                 <span>Session Type</span>
                 <strong style={{ textTransform: "capitalize" }}>
@@ -381,7 +379,6 @@ function BookSession() {
                     : "Offline (In-Person)"}
                 </strong>
               </div>
-
               <div className="sp-prov-row">
                 <span>Payment Mode</span>
                 <strong style={{ textTransform: "uppercase" }}>
@@ -392,12 +389,10 @@ function BookSession() {
                     : "UPI Payment"}
                 </strong>
               </div>
-
               <div className="sp-prov-row">
                 <span>City / Area</span>
                 <strong>{formData.nearCity || "Not entered"}</strong>
               </div>
-
               <div className="sp-prov-row last">
                 <span>Gender Match</span>
                 <strong style={{ textTransform: "capitalize" }}>
@@ -424,12 +419,18 @@ function BookSession() {
             </div>
           </aside>
 
-          {/* RIGHT: BOOKING FORM */}
           <section className="sp-book-form-card">
             <div className="sp-form-head">
               <span className="sp-kicker">YOUR DETAILS</span>
               <h2>Schedule Appointment</h2>
             </div>
+
+            {isSelfBooking && (
+              <div className="sp-alert sp-alert-error" role="alert">
+                Aap apna khud ka session book nahi kar sakte. Please kisi doosre
+                mentor ya psychologist ko select karein.
+              </div>
+            )}
 
             {status.message && (
               <div
@@ -445,7 +446,6 @@ function BookSession() {
             )}
 
             <form onSubmit={handleSubmit} className="sp-book-form">
-              {/* ONLINE vs OFFLINE TOGGLE */}
               <div className="sp-field">
                 <label>
                   Session Mode <span className="sp-req">*</span>
@@ -465,7 +465,6 @@ function BookSession() {
                     <strong>Online Session</strong>
                     <span>Voice / Video Call • UPI or QR Pay</span>
                   </button>
-
                   <button
                     type="button"
                     className={`sp-mode-tab ${
@@ -483,7 +482,6 @@ function BookSession() {
                 </div>
               </div>
 
-              {/* GENDER & CALL MODE (If Online) */}
               <div className="sp-grid-2">
                 <div className="sp-field">
                   <label htmlFor="gender">
@@ -530,7 +528,6 @@ function BookSession() {
                 )}
               </div>
 
-              {/* NAME & AGE */}
               <div className="sp-grid-2">
                 <div className="sp-field">
                   <label htmlFor="name">
@@ -547,7 +544,6 @@ function BookSession() {
                     autoComplete="name"
                   />
                 </div>
-
                 <div className="sp-field">
                   <label htmlFor="age">
                     Your Age <span className="sp-req">*</span>
@@ -566,7 +562,6 @@ function BookSession() {
                 </div>
               </div>
 
-              {/* EMAIL & PHONE */}
               <div className="sp-grid-2">
                 <div className="sp-field">
                   <label htmlFor="email">
@@ -583,7 +578,6 @@ function BookSession() {
                     autoComplete="email"
                   />
                 </div>
-
                 <div className="sp-field">
                   <label htmlFor="phone">
                     Phone Number <span className="sp-req">*</span>
@@ -601,7 +595,6 @@ function BookSession() {
                 </div>
               </div>
 
-              {/* NEAR CITY / LOCATION */}
               <div className="sp-field">
                 <label htmlFor="nearCity">
                   Your City / Nearest Town <span className="sp-req">*</span>
@@ -617,7 +610,6 @@ function BookSession() {
                 />
               </div>
 
-              {/* DATE & TIME */}
               <div className="sp-grid-2">
                 <div className="sp-field">
                   <label htmlFor="date">
@@ -633,7 +625,6 @@ function BookSession() {
                     required
                   />
                 </div>
-
                 <div className="sp-field">
                   <label htmlFor="time">
                     Session Time <span className="sp-req">*</span>
@@ -649,7 +640,6 @@ function BookSession() {
                 </div>
               </div>
 
-              {/* STRICT PAYMENT SECTION */}
               {formData.sessionType === "offline" ? (
                 <div className="sp-payment-box cash">
                   <span className="sp-kicker">OFFLINE PAYMENT METHOD</span>
@@ -739,10 +729,12 @@ function BookSession() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || isSelfBooking}
                 className="sp-btn-primary"
               >
-                {loading
+                {isSelfBooking
+                  ? "You cannot book your own session"
+                  : loading
                   ? "Confirming Booking..."
                   : formData.sessionType === "online"
                   ? `Confirm Online Booking & Unlock ${
@@ -756,428 +748,63 @@ function BookSession() {
       </div>
 
       <style>{`
-        .sp-book-page {
-          min-height: calc(100vh - 70px);
-          background-color: #faf9f6;
-          color: #1c2523;
-          padding: 44px 20px 76px;
-        }
-
-        .sp-container {
-          max-width: 1060px;
-          margin: 0 auto;
-        }
-
-        .sp-btn-primary {
-          width: 100%;
-          padding: 14px 22px;
-          border-radius: 10px;
-          border: 1.5px solid #183f39;
-          background-color: #183f39;
-          color: #ffffff;
-          font-size: 0.95rem;
-          font-weight: 600;
-          cursor: pointer;
-          margin-top: 4px;
-        }
-
-        .sp-btn-primary:hover:not(:disabled) {
-          background-color: #24574f;
-        }
-
-        .sp-btn-primary:disabled {
-          opacity: 0.65;
-          cursor: not-allowed;
-        }
-
-        .sp-btn-secondary {
-          padding: 11px 18px;
-          border-radius: 10px;
-          border: 1px solid #cbd5cf;
-          background-color: #ffffff;
-          color: #183f39;
-          font-size: 0.9rem;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .sp-btn-secondary:hover {
-          border-color: #183f39;
-          background-color: #f4f7f5;
-        }
-
-        .sp-book-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 20px;
-          margin-bottom: 32px;
-        }
-
-        .sp-pill,
-        .sp-kicker {
-          display: inline-block;
-          font-size: 0.74rem;
-          font-weight: 700;
-          letter-spacing: 0.08em;
-          color: #183f39;
-          text-transform: uppercase;
-        }
-
-        .sp-pill {
-          padding: 5px 13px;
-          border-radius: 999px;
-          background-color: #e6efe9;
-          margin-bottom: 12px;
-        }
-
-        .sp-book-header h1 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: clamp(2rem, 4vw, 2.85rem);
-          margin-bottom: 8px;
-        }
-
-        .sp-book-header p {
-          max-width: 600px;
-          font-size: 0.98rem;
-          line-height: 1.65;
-          color: #4e5d59;
-        }
-
-        .sp-book-grid {
-          display: grid;
-          grid-template-columns: 0.88fr 1.22fr;
-          gap: 24px;
-          align-items: start;
-        }
-
-        .sp-provider-summary,
-        .sp-book-form-card {
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
-          border-radius: 16px;
-          padding: 28px 30px;
-        }
-
-        .sp-prov-top {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          padding-bottom: 20px;
-          margin-bottom: 20px;
-          border-bottom: 1px solid #eeece6;
-        }
-
-        .sp-prov-avatar {
-          width: 52px;
-          height: 52px;
-          min-width: 52px;
-          border-radius: 14px;
-          background-color: #183f39;
-          color: #ffffff;
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.2rem;
-          font-weight: 600;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .sp-role-badge {
-          display: inline-block;
-          padding: 3px 9px;
-          border-radius: 999px;
-          background-color: #e6efe9;
-          color: #183f39;
-          font-size: 0.72rem;
-          font-weight: 700;
-          text-transform: capitalize;
-          margin-bottom: 4px;
-        }
-
-        .sp-prov-top h2 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.35rem;
-          color: #1c2523;
-        }
-
-        .sp-prov-rows {
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          margin-bottom: 20px;
-        }
-
-        .sp-prov-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 12px;
-          padding-bottom: 12px;
-          border-bottom: 1px solid #f1efe9;
-          font-size: 0.9rem;
-        }
-
-        .sp-prov-row.last {
-          border-bottom: none;
-          padding-bottom: 0;
-        }
-
-        .sp-prov-row span {
-          color: #5c6e69;
-        }
-
-        .sp-prov-row strong {
-          color: #1c2523;
-          text-align: right;
-        }
-
-        .sp-prov-note {
-          padding: 14px 16px;
-          border-radius: 10px;
-          background-color: #f3f1ec;
-          font-size: 0.84rem;
-          line-height: 1.55;
-          color: #4e5d59;
-        }
-
-        .sp-form-head {
-          margin-bottom: 20px;
-        }
-
-        .sp-form-head h2 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.45rem;
-          margin-top: 4px;
-        }
-
-        .sp-alert {
-          padding: 12px 14px;
-          border-radius: 10px;
-          font-size: 0.88rem;
-          line-height: 1.5;
-          margin-bottom: 18px;
-        }
-
-        .sp-alert-success {
-          background-color: #e6efe9;
-          border: 1px solid #b8d4c5;
-          color: #183f39;
-        }
-
-        .sp-alert-error {
-          background-color: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #b91c1c;
-        }
-
-        .sp-book-form {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-
-        .sp-mode-tabs {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 12px;
-        }
-
-        .sp-mode-tab {
-          padding: 14px;
-          border-radius: 12px;
-          border: 1.5px solid #cbd5cf;
-          background-color: #faf9f6;
-          text-align: left;
-          cursor: pointer;
-          transition: all 0.15s ease;
-        }
-
-        .sp-mode-tab strong {
-          display: block;
-          font-size: 0.95rem;
-          color: #1c2523;
-          margin-bottom: 3px;
-        }
-
-        .sp-mode-tab span {
-          display: block;
-          font-size: 0.78rem;
-          color: #5c6e69;
-        }
-
-        .sp-mode-tab.active {
-          border-color: #183f39;
-          background-color: #e6efe9;
-        }
-
-        .sp-mode-tab.active strong {
-          color: #183f39;
-        }
-
-        .sp-grid-2 {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 16px;
-        }
-
-        .sp-field {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-
-        .sp-field label {
-          font-size: 0.85rem;
-          font-weight: 600;
-          color: #1c2523;
-        }
-
-        .sp-req {
-          color: #dc2626;
-        }
-
-        .sp-field input,
-        .sp-field select,
-        .sp-field textarea {
-          width: 100%;
-          padding: 11px 13px;
-          border-radius: 10px;
-          border: 1px solid #cbd5cf;
-          background-color: #ffffff;
-          font-size: 0.92rem;
-          color: #1c2523;
-          outline: none;
-          font-family: inherit;
-        }
-
-        .sp-field input:focus,
-        .sp-field select:focus,
-        .sp-field textarea:focus {
-          border-color: #183f39;
-        }
-
-        .sp-field input:disabled {
-          background-color: #f3f1ec;
-          color: #5c6e69;
-          cursor: not-allowed;
-        }
-
-        .sp-payment-box {
-          padding: 18px;
-          border-radius: 12px;
-          border: 1px solid #e3e0d8;
-          background-color: #faf9f6;
-        }
-
-        .sp-payment-box.cash h4 {
-          margin: 6px 0 4px;
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.15rem;
-          color: #183f39;
-        }
-
-        .sp-payment-box.cash p {
-          margin: 0;
-          font-size: 0.88rem;
-          color: #4e5d59;
-          line-height: 1.5;
-        }
-
-        .sp-qr-panel {
-          margin-top: 12px;
-          display: flex;
-          align-items: center;
-          gap: 16px;
-          padding: 14px;
-          border-radius: 10px;
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
-          flex-wrap: wrap;
-        }
-
-        .sp-qr-img {
-          width: 150px;
-          height: 150px;
-          border-radius: 8px;
-          border: 1px solid #e3e0d8;
-        }
-
-        .sp-qr-panel strong {
-          display: block;
-          font-size: 1rem;
-          color: #183f39;
-          margin-bottom: 4px;
-        }
-
-        .sp-qr-panel p {
-          margin: 0;
-          font-size: 0.85rem;
-          color: #4e5d59;
-          line-height: 1.5;
-        }
-
-        .sp-upi-panel {
-          margin-top: 12px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          padding: 14px;
-          border-radius: 10px;
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
-          flex-wrap: wrap;
-        }
-
-        .sp-upi-panel span {
-          display: block;
-          font-size: 0.8rem;
-          color: #5c6e69;
-        }
-
-        .sp-upi-panel strong {
-          font-size: 1rem;
-          color: #183f39;
-        }
-
-        .sp-copy-btn {
-          padding: 8px 14px;
-          border-radius: 8px;
-          border: 1px solid #183f39;
-          background-color: #e6efe9;
-          color: #183f39;
-          font-size: 0.82rem;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        .sp-copy-btn:hover {
-          background-color: #d6e6dc;
-        }
-
-        @media (max-width: 860px) {
-          .sp-book-grid {
-            grid-template-columns: 1fr;
-          }
-
-          .sp-book-header {
-            flex-direction: column;
-          }
-        }
-
-        @media (max-width: 580px) {
-          .sp-grid-2,
-          .sp-mode-tabs {
-            grid-template-columns: 1fr;
-          }
-
-          .sp-provider-summary,
-          .sp-book-form-card {
-            padding: 20px;
-          }
-        }
+        .sp-book-page { min-height: calc(100vh - 70px); background-color: #faf9f6; color: #1c2523; padding: 44px 20px 76px; }
+        .sp-container { max-width: 1060px; margin: 0 auto; }
+        .sp-btn-primary { width: 100%; padding: 14px 22px; border-radius: 10px; border: 1.5px solid #183f39; background-color: #183f39; color: #ffffff; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 4px; }
+        .sp-btn-primary:hover:not(:disabled) { background-color: #24574f; }
+        .sp-btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+        .sp-btn-secondary { padding: 11px 18px; border-radius: 10px; border: 1px solid #cbd5cf; background-color: #ffffff; color: #183f39; font-size: 0.9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .sp-btn-secondary:hover { border-color: #183f39; background-color: #f4f7f5; }
+        .sp-book-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 32px; }
+        .sp-pill, .sp-kicker { display: inline-block; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; color: #183f39; text-transform: uppercase; }
+        .sp-pill { padding: 5px 13px; border-radius: 999px; background-color: #e6efe9; margin-bottom: 12px; }
+        .sp-book-header h1 { font-family: "Fraunces", Georgia, serif; font-size: clamp(2rem, 4vw, 2.85rem); margin-bottom: 8px; }
+        .sp-book-header p { max-width: 600px; font-size: 0.98rem; line-height: 1.65; color: #4e5d59; }
+        .sp-book-grid { display: grid; grid-template-columns: 0.88fr 1.22fr; gap: 24px; align-items: start; }
+        .sp-provider-summary, .sp-book-form-card { background-color: #ffffff; border: 1px solid #e3e0d8; border-radius: 16px; padding: 28px 30px; }
+        .sp-prov-top { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid #eeece6; }
+        .sp-prov-avatar { width: 52px; height: 52px; min-width: 52px; border-radius: 14px; background-color: #183f39; color: #ffffff; font-family: "Fraunces", Georgia, serif; font-size: 1.2rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+        .sp-role-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; background-color: #e6efe9; color: #183f39; font-size: 0.72rem; font-weight: 700; text-transform: capitalize; margin-bottom: 4px; }
+        .sp-prov-top h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.35rem; color: #1c2523; }
+        .sp-prov-rows { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
+        .sp-prov-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #f1efe9; font-size: 0.9rem; }
+        .sp-prov-row.last { border-bottom: none; padding-bottom: 0; }
+        .sp-prov-row span { color: #5c6e69; }
+        .sp-prov-row strong { color: #1c2523; text-align: right; }
+        .sp-prov-note { padding: 14px 16px; border-radius: 10px; background-color: #f3f1ec; font-size: 0.84rem; line-height: 1.55; color: #4e5d59; }
+        .sp-form-head { margin-bottom: 20px; }
+        .sp-form-head h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.45rem; margin-top: 4px; }
+        .sp-alert { padding: 12px 14px; border-radius: 10px; font-size: 0.88rem; line-height: 1.5; margin-bottom: 18px; }
+        .sp-alert-success { background-color: #e6efe9; border: 1px solid #b8d4c5; color: #183f39; }
+        .sp-alert-error { background-color: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+        .sp-book-form { display: flex; flex-direction: column; gap: 16px; }
+        .sp-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .sp-mode-tab { padding: 14px; border-radius: 12px; border: 1.5px solid #cbd5cf; background-color: #faf9f6; text-align: left; cursor: pointer; transition: all 0.15s ease; }
+        .sp-mode-tab strong { display: block; font-size: 0.95rem; color: #1c2523; margin-bottom: 3px; }
+        .sp-mode-tab span { display: block; font-size: 0.78rem; color: #5c6e69; }
+        .sp-mode-tab.active { border-color: #183f39; background-color: #e6efe9; }
+        .sp-mode-tab.active strong { color: #183f39; }
+        .sp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .sp-field { display: flex; flex-direction: column; gap: 6px; }
+        .sp-field label { font-size: 0.85rem; font-weight: 600; color: #1c2523; }
+        .sp-req { color: #dc2626; }
+        .sp-field input, .sp-field select, .sp-field textarea { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #cbd5cf; background-color: #ffffff; font-size: 0.92rem; color: #1c2523; outline: none; font-family: inherit; }
+        .sp-field input:focus, .sp-field select:focus, .sp-field textarea:focus { border-color: #183f39; }
+        .sp-field input:disabled { background-color: #f3f1ec; color: #5c6e69; cursor: not-allowed; }
+        .sp-payment-box { padding: 18px; border-radius: 12px; border: 1px solid #e3e0d8; background-color: #faf9f6; }
+        .sp-payment-box.cash h4 { margin: 6px 0 4px; font-family: "Fraunces", Georgia, serif; font-size: 1.15rem; color: #183f39; }
+        .sp-payment-box.cash p { margin: 0; font-size: 0.88rem; color: #4e5d59; line-height: 1.5; }
+        .sp-qr-panel { margin-top: 12px; display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 10px; background-color: #ffffff; border: 1px solid #e3e0d8; flex-wrap: wrap; }
+        .sp-qr-img { width: 150px; height: 150px; border-radius: 8px; border: 1px solid #e3e0d8; }
+        .sp-qr-panel strong { display: block; font-size: 1rem; color: #183f39; margin-bottom: 4px; }
+        .sp-qr-panel p { margin: 0; font-size: 0.85rem; color: #4e5d59; line-height: 1.5; }
+        .sp-upi-panel { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: 10px; background-color: #ffffff; border: 1px solid #e3e0d8; flex-wrap: wrap; }
+        .sp-upi-panel span { display: block; font-size: 0.8rem; color: #5c6e69; }
+        .sp-upi-panel strong { font-size: 1rem; color: #183f39; }
+        .sp-copy-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #183f39; background-color: #e6efe9; color: #183f39; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+        .sp-copy-btn:hover { background-color: #d6e6dc; }
+        @media (max-width: 860px) { .sp-book-grid { grid-template-columns: 1fr; } .sp-book-header { flex-direction: column; } }
+        @media (max-width: 580px) { .sp-grid-2, .sp-mode-tabs { grid-template-columns: 1fr; } .sp-provider-summary, .sp-book-form-card { padding: 20px; } }
       `}</style>
     </div>
   );
