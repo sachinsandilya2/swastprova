@@ -28,6 +28,10 @@ export default function AdminDashboard() {
     }, 3500);
   };
 
+  const clearBanner = () => {
+    setBanner({ type: "", text: "" });
+  };
+
   const fetchProviders = async () => {
     try {
       setLoading(true);
@@ -171,7 +175,16 @@ export default function AdminDashboard() {
             }`}
             role={banner.type === "error" ? "alert" : "status"}
           >
-            {banner.text}
+            <span>{banner.text}</span>
+            <button
+              type="button"
+              onClick={clearBanner}
+              className="sp-banner-close"
+              aria-label="Close notification"
+              title="Close notification"
+            >
+              ✕
+            </button>
           </div>
         )}
 
@@ -362,23 +375,62 @@ export default function AdminDashboard() {
         }
 
         .sp-banner {
-          padding: 13px 16px;
-          border-radius: 10px;
-          font-size: 0.9rem;
+          position: fixed;
+          top: 20px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 9999;
+          min-width: 300px;
+          max-width: 90vw;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 14px 18px;
+          border-radius: 12px;
+          font-size: 0.92rem;
           font-weight: 600;
-          margin-bottom: 20px;
+          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+          animation: spSlideFlash 0.3s ease-out;
+        }
+
+        @keyframes spSlideFlash {
+          from {
+            opacity: 0;
+            transform: translate(-50%, -18px);
+          }
+          to {
+            opacity: 1;
+            transform: translate(-50%, 0);
+          }
+        }
+
+        .sp-banner-close {
+          background: transparent;
+          border: none;
+          color: inherit;
+          font-size: 1.05rem;
+          font-weight: 700;
+          cursor: pointer;
+          padding: 2px 6px;
+          border-radius: 6px;
+          line-height: 1;
+        }
+
+        .sp-banner-close:hover {
+          background-color: rgba(255, 255, 255, 0.15);
         }
 
         .sp-banner.success {
-          background-color: #e6efe9;
-          border: 1px solid #b8d4c5;
-          color: #183f39;
+          background-color: #183f39;
+          border: 1px solid #12312c;
+          color: #ffffff;
         }
 
         .sp-banner.error {
-          background-color: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #b91c1c;
+          background-color: #b91c1c;
+          border: 1px solid #991b1b;
+          color: #ffffff;
         }
 
         /* STATS GRID */
