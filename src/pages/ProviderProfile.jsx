@@ -18,6 +18,10 @@ export default function ProviderProfile() {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
+    photoURL: "",
+    city: "",
+    state: "Bihar",
+    address: "",
     specialization: "",
     experience: "",
     qualification: "",
@@ -64,6 +68,10 @@ export default function ProviderProfile() {
           setFormData({
             name: data.name || "",
             phone: data.phone || "",
+            photoURL: data.photoURL || "",
+            city: data.city || data.location || "",
+            state: data.state || "Bihar",
+            address: data.address || "",
             specialization: data.specialization || "",
             experience: data.experience || "",
             qualification: data.qualification || "",
@@ -89,6 +97,27 @@ export default function ProviderProfile() {
     return () => unsub();
   }, [navigate]);
 
+  // Phone/PC se image file select karke Base64 data URL banana (max ~400KB recommended)
+  const handlePhotoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 500 * 1024) {
+      setMessage({
+        type: "error",
+        text: "Please upload an image smaller than 500 KB (or paste an image URL).",
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setFormData((prev) => ({ ...prev, photoURL: reader.result }));
+      setMessage({ type: "", text: "" });
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!provider) return;
@@ -99,12 +128,13 @@ export default function ProviderProfile() {
 
       await updateDoc(doc(db, "providers", provider.id), {
         ...formData,
+        location: formData.city.trim(),
       });
 
       setProvider((prev) => ({ ...prev, ...formData }));
       setMessage({
         type: "success",
-        text: "Your profile has been updated successfully.",
+        text: "Your profile, photo, and location have been updated successfully.",
       });
     } catch (err) {
       console.error("Update error:", err);
@@ -150,6 +180,14 @@ export default function ProviderProfile() {
   const onlineCount = appointments.filter(
     (a) => a.sessionType === "online"
   ).length;
+
+  const initials = (formData.name || provider.name || "P")
+    .replace(/^Dr\.?\s+/i, "")
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div style={{ maxWidth: "780px", margin: "40px auto", padding: "0 20px" }}>
@@ -383,6 +421,80 @@ export default function ProviderProfile() {
           onSubmit={handleSave}
           style={{ display: "flex", flexDirection: "column", gap: "14px" }}
         >
+          {/* ================= PHOTO SECTION ================= */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "18px",
+              padding: "16px",
+              borderRadius: "12px",
+              background: "#faf9f6",
+              border: "1px solid #e3e0d8",
+              flexWrap: "wrap",
+            }}
+          >
+            <div
+              style={{
+                width: "82px",
+                height: "82px",
+                minWidth: "82px",
+                borderRadius: "50%",
+                overflow: "hidden",
+                background: "#183f39",
+                color: "#fff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "1.6rem",
+                fontWeight: 700,
+                border: "2px solid #cbd5cf",
+              }}
+            >
+              {formData.photoURL ? (
+                <img
+                  src={formData.photoURL}
+                  alt={formData.name || "Profile"}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                initials
+              )}
+            </div>
+
+            <div style={{ flex: 1, minWidth: "220px" }}>
+              <strong
+                style={{
+                  display: "block",
+                  fontSize: "0.92rem",
+                  color: "#183f39",
+                  marginBottom: "6px",
+                }}
+              >
+                Profile Photo
+              </strong>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoFileChange}
+                style={{ fontSize: "0.86rem", marginBottom: "8px" }}
+              />
+              <input
+                type="url"
+                placeholder="Or paste photo URL (https://...)"
+                value={
+                  formData.photoURL.startsWith("data:")
+                    ? ""
+                    : formData.photoURL
+                }
+                onChange={(e) =>
+                  setFormData({ ...formData, photoURL: e.target.value })
+                }
+                style={{ ...inputStyle, marginTop: "4px", padding: "9px 11px" }}
+              />
+            </div>
+          </div>
+
           <label>
             Full Name
             <input
@@ -407,6 +519,70 @@ export default function ProviderProfile() {
               style={inputStyle}
             />
           </label>
+
+          {/* ================= LOCATION SECTION ================= */}
+          <div
+            style={{
+              padding: "16px",
+              borderRadius: "12px",
+              background: "#faf9f6",
+              border: "1px solid #e3e0d8",
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px",
+            }}
+          >
+            <strong style={{ fontSize: "0.95rem", color: "#183f39" }}>
+              Location Details
+            </strong>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: "12px",
+              }}
+            >
+              <label>
+                City / District
+                <input
+                  type="text"
+                  placeholder="e.g. Muzaffarpur, Darbhanga, Motihari"
+                  value={formData.city}
+                  onChange={(e) =>
+                    setFormData({ ...formData, city: e.target.value })
+                  }
+                  style={inputStyle}
+                />
+              </label>
+
+              <label>
+                State
+                <input
+                  type="text"
+                  placeholder="e.g. Bihar"
+                  value={formData.state}
+                  onChange={(e) =>
+                    setFormData({ ...formData, state: e.target.value })
+                  }
+                  style={inputStyle}
+                />
+              </label>
+            </div>
+
+            <label>
+              Clinic / Office Address (Optional)
+              <input
+                type="text"
+                placeholder="Street / Area / Landmark"
+                value={formData.address}
+                onChange={(e) =>
+                  setFormData({ ...formData, address: e.target.value })
+                }
+                style={inputStyle}
+              />
+            </label>
+          </div>
 
           <label>
             Specialization

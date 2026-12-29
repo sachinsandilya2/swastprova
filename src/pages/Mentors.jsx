@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
@@ -36,30 +37,50 @@ export default function Mentors() {
       }
     };
 
-    const checkIfProvider = async () => {
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       try {
         const localUser = JSON.parse(
           localStorage.getItem("swastprovaUser") || "null"
         );
-        const userEmail = auth.currentUser?.email || localUser?.email;
-        if (!userEmail) return;
+        const userEmail = (
+          firebaseUser?.email ||
+          localUser?.email ||
+          ""
+        )
+          .toLowerCase()
+          .trim();
+
+        if (!userEmail) {
+          fetchMentors();
+          return;
+        }
 
         const pq = query(
           collection(db, "providers"),
-          where("email", "==", userEmail.toLowerCase())
+          where("email", "==", userEmail)
         );
         const pSnap = await getDocs(pq);
+
         if (!pSnap.empty) {
+          const provData = pSnap.docs[0].data();
           setIsProvider(true);
+
+          // Agar user khud Mentor hai, to list na dikha kar seedha uske profile par bhej do
+          if (provData.role === "mentor") {
+            navigate("/provider-profile", { replace: true });
+            return;
+          }
         }
+
+        fetchMentors();
       } catch (error) {
         console.error("Error checking provider status:", error);
+        fetchMentors();
       }
-    };
+    });
 
-    fetchMentors();
-    checkIfProvider();
-  }, []);
+    return () => unsub();
+  }, [navigate]);
 
   const filteredMentors = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -283,7 +304,7 @@ export default function Mentors() {
       </section>
 
       <style>{`
-.sp-mentors-page {
+        .sp-mentors-page {
           min-height: calc(100vh - 70px);
           background-color: #faf9f6;
           color: #1c2523;
