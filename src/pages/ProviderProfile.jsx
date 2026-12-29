@@ -370,11 +370,9 @@ export default function ProviderProfile() {
           }}
         >
           <div>
-            <h1 style={{ fontSize: "1.6rem", margin: 0 }}>
-              My {provider.role === "mentor" ? "Mentor" : "Psychologist"} Profile
-            </h1>
+            <h1 style={{ fontSize: "1.6rem", margin: 0 }}>My Profile</h1>
             <p style={{ color: "#5c6e69", margin: "4px 0 0" }}>
-              Only you can see and edit these details here.
+              Manage your personal details, photo, and location.
             </p>
           </div>
           <span
