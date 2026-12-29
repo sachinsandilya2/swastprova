@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const CONTENT = {
@@ -26,8 +26,8 @@ const CONTENT = {
     resetFilters: "Reset Search & Filters",
     ctaTitle: "Want personalized guidance on what you're going through?",
     ctaDesc:
-      "Talk privately with Life Compass AI or book a confidential 1-on-1 session with a verified psychologist.",
-    ctaPrimary: "Talk to Life Compass AI →",
+      "Talk privately with Swastprova AI or book a confidential 1-on-1 session with a verified psychologist.",
+    ctaPrimary: "Talk to Swastprova AI →",
     ctaSecondary: "Find Psychologists",
     articles: [
       {
@@ -265,8 +265,8 @@ const CONTENT = {
     resetFilters: "खोज और फ़िल्टर रीसेट करें",
     ctaTitle: "क्या आप अपनी स्थिति पर व्यक्तिगत मार्गदर्शन चाहते हैं?",
     ctaDesc:
-      "Life Compass AI से गोपनीय बातचीत करें या प्रमाणित साइकोलॉजिस्ट के साथ 1-on-1 सेशन बुक करें।",
-    ctaPrimary: "Life Compass AI से बात करें →",
+      "Swastprova AI से गोपनीय बातचीत करें या प्रमाणित साइकोलॉजिस्ट के साथ 1-on-1 सेशन बुक करें।",
+    ctaPrimary: "Swastprova AI से बात करें →",
     ctaSecondary: "साइकोलॉजिस्ट खोजें",
     articles: [
       {

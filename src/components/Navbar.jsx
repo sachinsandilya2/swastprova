@@ -102,7 +102,7 @@ const Navbar = () => {
             to="/livechat"
             className={isActive("/livechat") ? "active" : ""}
           >
-            Life Compass AI
+            Swastprova AI
           </Link>
         </div>
 
@@ -201,7 +201,7 @@ const Navbar = () => {
           className={isActive("/livechat") ? "active" : ""}
           onClick={closeMenus}
         >
-          Life Compass AI
+          Swastprova AI
         </Link>
 
         <div className="sp-mob-divider" />

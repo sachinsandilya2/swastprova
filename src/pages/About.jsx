@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const CONTENT = {
@@ -34,11 +34,11 @@ const CONTENT = {
         id: "ai-compass",
         num: "01",
         tag: "24/7 REFLECTION",
-        title: "Life Compass AI & Guided Self-Reflection",
+        title: "Swastprova AI & Guided Self-Reflection",
         summary:
           "A calm, judgment-free conversational companion designed to help users organize overwhelming thoughts and take practical next steps.",
         details:
-          "Unlike generic chatbots, Life Compass AI is tuned for empathetic listening, grounding exercises, and structured clarity. Users can talk through exam stress, self-doubt, or emotional fatigue at any hour while keeping their personal reflections private.",
+          "Unlike generic chatbots, Swastprova AI is tuned for empathetic listening, grounding exercises, and structured clarity. Users can talk through exam stress, self-doubt, or emotional fatigue at any hour while keeping their personal reflections private.",
         highlights: [
           "Available 24/7 in simple, supportive language",
           "Helps break big worries into calm, manageable daily steps",
@@ -150,11 +150,11 @@ const CONTENT = {
         id: "ai-compass",
         num: "01",
         tag: "24/7 संवाद साथी",
-        title: "Life Compass AI और निर्देशित आत्म-चिंतन",
+        title: "Swastprova AI और निर्देशित आत्म-चिंतन",
         summary:
           "एक शांत और बिना किसी जजमेंट के बात करने वाला AI साथी, जो उलझे हुए विचारों को सुलझाने और सही अगला कदम चुनने में मदद करता है।",
         details:
-          "सामान्य चैटबॉट्स के विपरीत, Life Compass AI को सहानुभूतिपूर्ण संवाद, ग्राउंडिंग अभ्यास और स्पष्ट मार्गदर्शन के लिए तैयार किया गया है। छात्र रात में भी परीक्षा के तनाव, आत्म-संदेह या मानसिक थकान पर गोपनीय रूप से बात कर सकते हैं।",
+          "सामान्य चैटबॉट्स के विपरीत, Swastprova AI को सहानुभूतिपूर्ण संवाद, ग्राउंडिंग अभ्यास और स्पष्ट मार्गदर्शन के लिए तैयार किया गया है। छात्र रात में भी परीक्षा के तनाव, आत्म-संदेह या मानसिक थकान पर गोपनीय रूप से बात कर सकते हैं।",
         highlights: [
           "24/7 सरल और संवेदनशील भाषा में उपलब्ध",
           "बड़ी चिंताओं को छोटे, व्यावहारिक दैनिक कदमों में बाँटने में सहायक",

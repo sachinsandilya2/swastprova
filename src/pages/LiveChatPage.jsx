@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -387,7 +387,7 @@ export default function LiveChat() {
         <main className="sp-chat-main">
           <header className="sp-chat-header">
             <div>
-              <span className="sp-chat-eyebrow">LIFE COMPASS AI</span>
+              <span className="sp-chat-eyebrow">Swastprova AI</span>
               <h1>Swastprova Companion</h1>
               <p>
                 {activeSessionId

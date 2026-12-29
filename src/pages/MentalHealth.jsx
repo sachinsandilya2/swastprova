@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const CONTENT = {
@@ -8,7 +8,7 @@ const CONTENT = {
     heroTitleAccent: "Matters.",
     heroDesc:
       "Mental health is just as important as physical health. Understand what you are feeling, learn practical coping tools, and build healthier habits with Swastprova.",
-    primaryCta: "Talk to Life Compass AI →",
+    primaryCta: "Talk to Swastprova AI →",
     secondaryCta: "Find Professional Support",
     introTitle: "Taking care of your mind is a strength, not a weakness.",
     introText:
@@ -116,7 +116,7 @@ const CONTENT = {
         deepUnderstanding:
           "Saying your worries out loud converts vague, terrifying feelings into clear words that can be understood and solved. You do not need to wait until things become a crisis to ask someone to listen.",
         practicalSteps: [
-          "Start by organizing your thoughts with Swastprova's Life Compass AI if you feel hesitant talking to a person first.",
+          "Start by organizing your thoughts with Swastprova's Swastprova AI if you feel hesitant talking to a person first.",
           "Message a friend or family member with a simple, honest line: 'Hey, I've had a heavy week — can we talk for 10 minutes?'",
           "Book a session with a Swastprova student mentor who has navigated similar college or career stress.",
           "Join supportive peer communities where honest conversations are respected.",
@@ -191,7 +191,7 @@ const CONTENT = {
     heroTitleAccent: "महत्वपूर्ण है।",
     heroDesc:
       "मानसिक स्वास्थ्य भी शारीरिक स्वास्थ्य जितना ही ज़रूरी है। अपनी भावनाओं को समझें, तनाव को संभालने के व्यावहारिक तरीके सीखें और Swastprova के साथ बेहतर आदतें बनाएं।",
-    primaryCta: "Life Compass AI से बात करें →",
+    primaryCta: "Swastprova AI से बात करें →",
     secondaryCta: "विशेषज्ञ (Psychologist) से जुड़ें",
     introTitle: "अपने मन का ख्याल रखना कमज़ोरी नहीं, बल्कि सबसे बड़ी ताकत है।",
     introText:
@@ -299,7 +299,7 @@ const CONTENT = {
         deepUnderstanding:
           "अपनी चिंताओं को शब्दों में बोलने से उलझी हुई भावनाएं स्पष्ट हो जाती हैं और उनका समाधान दिखने लगता है। किसी से बात करने के लिए स्थिति के बहुत बिगड़ने का इंतज़ार न करें।",
         practicalSteps: [
-          "यदि शुरुआत में किसी इंसान से बात करने में झिझक हो, तो पहले Swastprova के Life Compass AI से अपने विचार साझा करें।",
+          "यदि शुरुआत में किसी इंसान से बात करने में झिझक हो, तो पहले Swastprova के Swastprova AI से अपने विचार साझा करें।",
           "किसी दोस्त या परिजन को एक सरल संदेश भेजें: 'इस हफ्ते थोड़ा भारी महसूस हो रहा है, क्या हम 10 मिनट बात कर सकते हैं?'",
           "Swastprova के किसी छात्र मेंटर से जुड़ें जो कॉलेज और करियर के ऐसे ही दबाव से गुज़र चुका है।",
           "ऐसे सकारात्मक समूहों से जुड़ें जहाँ ईमानदार बातचीत का सम्मान होता है।",

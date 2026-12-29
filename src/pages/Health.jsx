@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const SERVICES = [
   {
     id: "compass-ai",
     number: "01",
-    title: "Life Compass AI",
+    title: "Swastprova AI",
     desc: "AI-powered reflection, guidance and personal support.",
     moreInfo:
       "Have a calm, private conversation anytime you feel overwhelmed, overthinking, or stuck. Get structured reflection and practical next steps in simple language.",
@@ -458,7 +458,7 @@ export default function Health() {
             <div>
               <h2>Not sure where to start?</h2>
               <p>
-                Start a conversation with Life Compass AI and discover your next
+                Start a conversation with Swastprova AI and discover your next
                 step.
               </p>
             </div>
@@ -468,7 +468,7 @@ export default function Health() {
                 className="sp-btn-light"
                 onClick={() => navigate("/LiveChat")}
               >
-                Talk to Life Compass AI →
+                Talk to Swastprova AI →
               </button>
               <button
                 className="sp-btn-outline-light"
