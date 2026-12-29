@@ -6,11 +6,11 @@ const SUPPORT_SECTIONS = [
     id: "ai-compass",
     number: "01",
     tag: "AI GUIDANCE",
-    title: "Life Compass AI Companion",
+    title: "Swastprova AI",
     summary:
       "A calm, private space to untangle late-night overthinking, exam stress, and everyday confusion through thoughtful conversation.",
     buttonText: "Open AI Chat",
-    route: "/LiveChat",
+    route: "/livechat",
     details: {
       whoIsItFor:
         "Students feeling overwhelmed, lonely, or stuck in repetitive thoughts who want immediate, judgment-free reflection.",
@@ -134,6 +134,7 @@ export default function Home() {
   const navigate = useNavigate();
 
   const [expandedId, setExpandedId] = useState(null);
+  const [micLaunching, setMicLaunching] = useState(false);
 
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [adminId, setAdminId] = useState("");
@@ -142,6 +143,14 @@ export default function Home() {
 
   const toggleExpand = (id) => {
     setExpandedId((prev) => (prev === id ? null : id));
+  };
+
+  const handleVoiceMicClick = () => {
+    if (micLaunching) return;
+    setMicLaunching(true);
+    setTimeout(() => {
+      navigate("/voice-assessment");
+    }, 850);
   };
 
   const handleAdminLogin = () => {
@@ -156,6 +165,49 @@ export default function Home() {
 
   return (
     <div className="sp-home">
+      {/* ================= VOICE ASSESSMENT FLASH OVERLAY ================= */}
+      {micLaunching && (
+        <div className="sp-voice-flash-overlay" aria-live="polite">
+          <div className="sp-voice-flash-mic">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+          </div>
+          <span className="sp-voice-flash-text">Opening Voice Assessment...</span>
+        </div>
+      )}
+
+      {/* ================= FLOATING RED-GREEN MIC BUTTON ================= */}
+      <button
+        type="button"
+        className="sp-mic-fab"
+        onClick={handleVoiceMicClick}
+        aria-label="Open Voice Assessment"
+        title="Voice Assessment"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" x2="12" y1="19" y2="22" />
+        </svg>
+      </button>
+
       {/* ================= ADMIN PORTAL TRIGGER ================= */}
       <button
         className="sp-admin-trigger"
@@ -215,7 +267,7 @@ export default function Home() {
           <div className="sp-hero-left">
             <div className="sp-pill">
               <span className="sp-pill-dot"></span>
-              AI-Powered Health &amp; Personal Growth
+              Swastprova AI &bull; Health &amp; Personal Growth
             </div>
 
             <h1>
@@ -227,7 +279,7 @@ export default function Home() {
             </h1>
 
             <p className="sp-hero-subtitle">
-              Mental Health &bull; Mentorship &bull; AI Guidance
+              Mental Health &bull; Mentorship &bull; Swastprova AI
             </p>
 
             <p className="sp-hero-desc">
@@ -271,7 +323,7 @@ export default function Home() {
                 <div className="sp-step-badge">1</div>
                 <div>
                   <strong>Reflect privately</strong>
-                  <p>Check in with our AI companion or stress assessment.</p>
+                  <p>Check in with Swastprova AI or stress assessment.</p>
                 </div>
               </div>
 
@@ -399,10 +451,10 @@ export default function Home() {
               <h3>A safe, responsible space — not a medical diagnosis tool</h3>
               <p>
                 Swastprova provides emotional guidance, peer mentorship, and
-                access to qualified professionals. Our AI tools do not diagnose
-                medical or psychiatric conditions. In a crisis, please call{" "}
-                <strong>Tele-MANAS (14416)</strong> or local emergency services
-                immediately.
+                access to qualified professionals. Swastprova AI does not
+                diagnose medical or psychiatric conditions. In a crisis, please
+                call <strong>Tele-MANAS (14416)</strong> or local emergency
+                services immediately.
               </p>
             </div>
             <button
@@ -429,6 +481,112 @@ export default function Home() {
           width: 90%;
           max-width: 1140px;
           margin: 0 auto;
+        }
+
+        /* FLOATING RED-GREEN MIC BUTTON */
+        .sp-mic-fab {
+          position: fixed;
+          right: 20px;
+          bottom: 66px;
+          z-index: 1000;
+          width: 58px;
+          height: 58px;
+          border-radius: 50%;
+          border: 2px solid #ffffff;
+          background: linear-gradient(135deg, #dc2626 0%, #15803d 100%);
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          box-shadow: 0 8px 24px rgba(220, 38, 38, 0.35), 0 0 0 0 rgba(21, 128, 61, 0.5);
+          animation: spMicPulse 2s infinite;
+          transition: transform 0.2s ease;
+        }
+
+        .sp-mic-fab svg {
+          width: 26px;
+          height: 26px;
+        }
+
+        .sp-mic-fab:hover {
+          transform: scale(1.1);
+        }
+
+        @keyframes spMicPulse {
+          0% {
+            box-shadow: 0 8px 22px rgba(220, 38, 38, 0.35), 0 0 0 0 rgba(22, 163, 74, 0.55);
+          }
+          50% {
+            box-shadow: 0 8px 26px rgba(22, 163, 74, 0.45), 0 0 0 12px rgba(220, 38, 38, 0);
+          }
+          100% {
+            box-shadow: 0 8px 22px rgba(220, 38, 38, 0.35), 0 0 0 0 rgba(22, 163, 74, 0);
+          }
+        }
+
+        /* FULLSCREEN WHITE FLASH OVERLAY ON MIC CLICK */
+        .sp-voice-flash-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 5000;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 18px;
+          background: rgba(255, 255, 255, 0.2);
+          animation: spWhiteFlash 0.85s ease forwards;
+        }
+
+        .sp-voice-flash-mic {
+          width: 96px;
+          height: 96px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #dc2626 0%, #15803d 100%);
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 16px 40px rgba(220, 38, 38, 0.35);
+          animation: spMicZoom 0.85s ease forwards;
+        }
+
+        .sp-voice-flash-mic svg {
+          width: 46px;
+          height: 46px;
+        }
+
+        .sp-voice-flash-text {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #183f39;
+          letter-spacing: 0.01em;
+        }
+
+        @keyframes spMicZoom {
+          0% {
+            transform: scale(0.7);
+          }
+          45% {
+            transform: scale(1.65);
+          }
+          100% {
+            transform: scale(2.1);
+            opacity: 0.15;
+          }
+        }
+
+        @keyframes spWhiteFlash {
+          0% {
+            background-color: rgba(255, 255, 255, 0.25);
+          }
+          55% {
+            background-color: rgba(255, 255, 255, 0.92);
+          }
+          100% {
+            background-color: #ffffff;
+          }
         }
 
         /* BUTTONS */
