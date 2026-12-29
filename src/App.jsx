@@ -11,6 +11,7 @@ import {
 import Navbar from "./components/Navbar";
 import SplashScreen from "./components/SplashScreen";
 import BroadcastListener from "./components/BroadcastListener";
+import WelcomeModal from "./components/WelcomeModal";
 
 // Main Pages
 import Home from "./pages/Home";
@@ -82,6 +83,7 @@ function App() {
       {/* ================= NAVBAR (CallBell is inside Navbar) ================= */}
       <Navbar />
       <BroadcastListener />
+      <WelcomeModal />
 
       <Routes>
         {/* ================= MAIN PAGES ================= */}

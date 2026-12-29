@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { onAuthStateChanged } from "firebase/auth";
 import {
   collection,
   doc,
@@ -13,6 +14,7 @@ import { auth, db } from "../firebase";
 export default function ProviderProfile() {
   const navigate = useNavigate();
   const [provider, setProvider] = useState(null);
+  const [appointments, setAppointments] = useState([]);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -26,27 +28,37 @@ export default function ProviderProfile() {
   const [message, setMessage] = useState({ type: "", text: "" });
 
   useEffect(() => {
-    const fetchMyProfile = async () => {
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       try {
         const localUser = JSON.parse(
           localStorage.getItem("swastprovaUser") || "null"
         );
-        const userEmail = auth.currentUser?.email || localUser?.email;
+        const userEmail = firebaseUser?.email || localUser?.email;
 
         if (!userEmail) {
           navigate("/login");
           return;
         }
 
-        const q = query(
-          collection(db, "providers"),
-          where("email", "==", userEmail.toLowerCase())
-        );
+        const normalizedEmail = userEmail.toLowerCase().trim();
 
-        const snapshot = await getDocs(q);
+        const [provSnap, apptSnap] = await Promise.all([
+          getDocs(
+            query(
+              collection(db, "providers"),
+              where("email", "==", normalizedEmail)
+            )
+          ),
+          getDocs(
+            query(
+              collection(db, "appointments"),
+              where("providerEmail", "==", normalizedEmail)
+            )
+          ),
+        ]);
 
-        if (!snapshot.empty) {
-          const docSnap = snapshot.docs[0];
+        if (!provSnap.empty) {
+          const docSnap = provSnap.docs[0];
           const data = { id: docSnap.id, ...docSnap.data() };
           setProvider(data);
           setFormData({
@@ -58,15 +70,23 @@ export default function ProviderProfile() {
             bio: data.bio || "",
           });
         }
+
+        const appts = apptSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        appts.sort((a, b) => {
+          const tA = a.createdAt?.seconds || 0;
+          const tB = b.createdAt?.seconds || 0;
+          return tB - tA;
+        });
+        setAppointments(appts);
       } catch (err) {
         console.error("Error loading profile:", err);
         setMessage({ type: "error", text: "Unable to load your profile." });
       } finally {
         setLoading(false);
       }
-    };
+    });
 
-    fetchMyProfile();
+    return () => unsub();
   }, [navigate]);
 
   const handleSave = async (e) => {
@@ -97,6 +117,16 @@ export default function ProviderProfile() {
     }
   };
 
+  const handleJoinCall = (appt) => {
+    const safeRoomId = appt.roomId || `room_${appt.id}`;
+    const mode = appt.callMode || "video";
+    navigate(
+      `/call-room?roomId=${encodeURIComponent(
+        safeRoomId
+      )}&mode=${encodeURIComponent(mode)}&apptId=${encodeURIComponent(appt.id)}`
+    );
+  };
+
   if (loading) {
     return (
       <div style={{ padding: "60px 20px", textAlign: "center" }}>
@@ -114,8 +144,175 @@ export default function ProviderProfile() {
     );
   }
 
+  const confirmedCount = appointments.filter(
+    (a) => a.status === "confirmed"
+  ).length;
+  const onlineCount = appointments.filter(
+    (a) => a.sessionType === "online"
+  ).length;
+
   return (
-    <div style={{ maxWidth: "700px", margin: "40px auto", padding: "0 20px" }}>
+    <div style={{ maxWidth: "780px", margin: "40px auto", padding: "0 20px" }}>
+      {/* ================= STATS STRIP ================= */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: "14px",
+          marginBottom: "24px",
+        }}
+      >
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>Total Appointments</span>
+          <strong style={statValueStyle}>{appointments.length}</strong>
+        </div>
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>Confirmed Sessions</span>
+          <strong style={statValueStyle}>{confirmedCount}</strong>
+        </div>
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>Online Calls</span>
+          <strong style={statValueStyle}>{onlineCount}</strong>
+        </div>
+      </div>
+
+      {/* ================= RECEIVED APPOINTMENTS ================= */}
+      <div
+        style={{
+          background: "#fff",
+          border: "1px solid #e3e0d8",
+          borderRadius: "16px",
+          padding: "28px 32px",
+          marginBottom: "24px",
+        }}
+      >
+        <h2 style={{ fontSize: "1.35rem", margin: "0 0 6px", color: "#183f39" }}>
+          My Received Appointments
+        </h2>
+        <p style={{ color: "#5c6e69", margin: "0 0 18px", fontSize: "0.92rem" }}>
+          Clients who booked sessions with you appear here.
+        </p>
+
+        {appointments.length === 0 ? (
+          <div
+            style={{
+              padding: "24px",
+              borderRadius: "12px",
+              background: "#faf9f6",
+              border: "1px solid #e3e0d8",
+              textAlign: "center",
+              color: "#5c6e69",
+            }}
+          >
+            Abhi tak koi appointment nahi aaya hai.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+            {appointments.map((appt) => (
+              <div
+                key={appt.id}
+                style={{
+                  border: "1px solid #e3e0d8",
+                  borderRadius: "12px",
+                  padding: "16px 18px",
+                  background: "#faf9f6",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "12px",
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      marginBottom: "6px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
+                        padding: "3px 10px",
+                        borderRadius: "999px",
+                        background: "#e6efe9",
+                        color: "#183f39",
+                      }}
+                    >
+                      {appt.sessionType === "offline"
+                        ? "Offline (Cash)"
+                        : appt.callMode === "video"
+                        ? "Video Call"
+                        : "Voice Call"}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
+                        padding: "3px 10px",
+                        borderRadius: "999px",
+                        background: "#dcfce7",
+                        color: "#166534",
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {appt.status || "confirmed"}
+                    </span>
+                  </div>
+                  <strong style={{ fontSize: "1.02rem", color: "#1c2523" }}>
+                    Client: {appt.customerName || "Member"}
+                  </strong>
+                  <div
+                    style={{
+                      fontSize: "0.86rem",
+                      color: "#4e5d59",
+                      marginTop: "3px",
+                    }}
+                  >
+                    <strong>Date:</strong> {appt.date || "N/A"} &nbsp;|&nbsp;{" "}
+                    <strong>Time:</strong> {appt.time || "N/A"}
+                    {appt.customerCity ? ` • ${appt.customerCity}` : ""}
+                  </div>
+                  {appt.message && (
+                    <div
+                      style={{
+                        fontSize: "0.82rem",
+                        color: "#5c6e69",
+                        marginTop: "4px",
+                      }}
+                    >
+                      Note: {appt.message}
+                    </div>
+                  )}
+                </div>
+
+                {appt.sessionType === "online" && appt.status === "confirmed" && (
+                  <button
+                    type="button"
+                    onClick={() => handleJoinCall(appt)}
+                    style={{
+                      padding: "10px 18px",
+                      borderRadius: "8px",
+                      border: "none",
+                      background: "#183f39",
+                      color: "#fff",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Join {appt.callMode === "video" ? "Video" : "Voice"} Call
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ================= PROFILE EDIT CARD ================= */}
       <div
         style={{
           background: "#fff",
@@ -130,6 +327,8 @@ export default function ProviderProfile() {
             justifyContent: "space-between",
             alignItems: "center",
             marginBottom: "20px",
+            flexWrap: "wrap",
+            gap: "12px",
           }}
         >
           <div>
@@ -278,6 +477,27 @@ export default function ProviderProfile() {
     </div>
   );
 }
+
+const statCardStyle = {
+  background: "#fff",
+  border: "1px solid #e3e0d8",
+  borderRadius: "14px",
+  padding: "18px 20px",
+  display: "flex",
+  flexDirection: "column",
+  gap: "4px",
+};
+
+const statLabelStyle = {
+  fontSize: "0.82rem",
+  color: "#5c6e69",
+  fontWeight: 600,
+};
+
+const statValueStyle = {
+  fontSize: "1.65rem",
+  color: "#183f39",
+};
 
 const inputStyle = {
   width: "100%",

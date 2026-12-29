@@ -13,6 +13,7 @@ import { auth, db } from "../firebase";
 const Login = () => {
   const navigate = useNavigate();
 
+  const [loginRole, setLoginRole] = useState("student"); // "student" | "mentor" | "psychologist"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,6 +21,14 @@ const Login = () => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  const redirectByRole = (role) => {
+    if (role === "mentor" || role === "psychologist") {
+      navigate("/provider-profile");
+    } else {
+      navigate("/");
+    }
+  };
 
   // Shared helper to save Google user in Firestore & localStorage
   const saveGoogleUserAndRedirect = async (user) => {
@@ -55,7 +64,7 @@ const Login = () => {
     setMessage("Instant login successful! Redirecting...");
 
     setTimeout(() => {
-      navigate("/");
+      redirectByRole(loginRole);
     }, 500);
   };
 
@@ -111,6 +120,33 @@ const Login = () => {
 
       const user = userCredential.user;
 
+      // Agar Mentor ya Psychologist select kiya hai, to providers collection check karein
+      if (loginRole === "mentor" || loginRole === "psychologist") {
+        const provRef = doc(db, "providers", user.uid);
+        const provSnap = await getDoc(provRef);
+
+        if (provSnap.exists()) {
+          const provData = provSnap.data();
+          const userData = {
+            uid: user.uid,
+            email: user.email,
+            name: provData.name || user.displayName || "",
+            role: provData.role || loginRole,
+            ...provData,
+          };
+          localStorage.setItem("swastprovaUser", JSON.stringify(userData));
+          setMessage(
+            `Welcome back, ${
+              provData.role === "mentor" ? "Mentor" : "Psychologist"
+            }! Redirecting to your profile...`
+          );
+          setTimeout(() => {
+            navigate("/provider-profile");
+          }, 500);
+          return;
+        }
+      }
+
       const userRef = doc(db, "users", user.uid);
       const userSnapshot = await getDoc(userRef);
 
@@ -132,7 +168,7 @@ const Login = () => {
       setMessage("Login successful! Redirecting...");
 
       setTimeout(() => {
-        navigate("/");
+        redirectByRole(loginRole);
       }, 500);
     } catch (err) {
       console.error("LOGIN ERROR:", err);
@@ -184,7 +220,6 @@ const Login = () => {
       console.error("GOOGLE LOGIN ERROR:", err);
 
       if (err.code === "auth/popup-blocked") {
-        // Popup block hone par redirect se login karein
         await signInWithRedirect(auth, provider);
         return;
       }
@@ -199,6 +234,26 @@ const Login = () => {
     }
   };
 
+  const roleLabels = {
+    student: "Student",
+    mentor: "Mentor",
+    psychologist: "Psychologist",
+  };
+
+  const registerRoute =
+    loginRole === "mentor"
+      ? "/mentor-register"
+      : loginRole === "psychologist"
+      ? "/psychologist-register"
+      : "/register";
+
+  const registerText =
+    loginRole === "mentor"
+      ? "Register as Mentor"
+      : loginRole === "psychologist"
+      ? "Register as Psychologist"
+      : "Create Account";
+
   return (
     <div className="sp-auth-page">
       <div className="sp-auth-shell">
@@ -211,8 +266,8 @@ const Login = () => {
           <h1>Welcome back to your safe space.</h1>
 
           <p className="sp-auth-lead">
-            Continue your personal well-being journey, revisit your saved AI
-            conversations, and connect with mentors or psychologists.
+            Continue your personal well-being journey, manage your sessions, and
+            connect with students, mentors, or psychologists.
           </p>
 
           <div className="sp-auth-quote">
@@ -235,41 +290,99 @@ const Login = () => {
         <div className="sp-auth-card">
           <div className="sp-auth-header">
             <span className="sp-mobile-brand">SWASTPROVA</span>
-            <h2>Sign in</h2>
-            <p>Enter your credentials or continue with Google.</p>
+            <h2>Sign in as {roleLabels[loginRole]}</h2>
+            <p>Select your role below and sign in to continue.</p>
           </div>
 
-          {/* 1-CLICK GOOGLE BUTTON */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={googleLoading || loading}
-            className="sp-google-btn"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-              />
-            </svg>
-            {googleLoading ? "Connecting..." : "Continue with Google"}
-          </button>
-
-          <div className="sp-divider">
-            <span>or sign in with email</span>
+          {/* ROLE SELECTOR: STUDENT | MENTOR | PSYCHOLOGIST */}
+          <div className="sp-role-tabs" role="tablist" aria-label="Login role">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginRole === "student"}
+              className={`sp-role-tab ${
+                loginRole === "student" ? "active" : ""
+              }`}
+              onClick={() => {
+                setLoginRole("student");
+                setError("");
+                setMessage("");
+              }}
+            >
+              Student
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginRole === "mentor"}
+              className={`sp-role-tab ${
+                loginRole === "mentor" ? "active" : ""
+              }`}
+              onClick={() => {
+                setLoginRole("mentor");
+                setError("");
+                setMessage("");
+              }}
+            >
+              Mentor
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginRole === "psychologist"}
+              className={`sp-role-tab ${
+                loginRole === "psychologist" ? "active" : ""
+              }`}
+              onClick={() => {
+                setLoginRole("psychologist");
+                setError("");
+                setMessage("");
+              }}
+            >
+              Psychologist
+            </button>
           </div>
+
+          {/* 1-CLICK GOOGLE BUTTON (Student login ke liye) */}
+          {loginRole === "student" && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={googleLoading || loading}
+                className="sp-google-btn"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                {googleLoading ? "Connecting..." : "Continue with Google"}
+              </button>
+
+              <div className="sp-divider">
+                <span>or sign in with email</span>
+              </div>
+            </>
+          )}
 
           <form onSubmit={handleLogin} className="sp-auth-form">
             {/* EMAIL */}
@@ -338,19 +451,25 @@ const Login = () => {
               disabled={loading || googleLoading}
               className="sp-submit-btn"
             >
-              {loading ? "Signing in..." : "Sign in →"}
+              {loading
+                ? "Signing in..."
+                : `Sign in as ${roleLabels[loginRole]} →`}
             </button>
           </form>
 
           {/* REGISTER LINK */}
           <div className="sp-auth-footer">
-            <span>Don&apos;t have an account?</span>
+            <span>
+              {loginRole === "student"
+                ? "Don't have an account?"
+                : `New ${roleLabels[loginRole]}?`}
+            </span>
             <button
               type="button"
               className="sp-link-btn"
-              onClick={() => navigate("/register")}
+              onClick={() => navigate(registerRoute)}
             >
-              Create Account
+              {registerText}
             </button>
           </div>
 
@@ -468,7 +587,7 @@ const Login = () => {
         }
 
         .sp-auth-header {
-          margin-bottom: 22px;
+          margin-bottom: 18px;
         }
 
         .sp-auth-header h2 {
@@ -481,6 +600,40 @@ const Login = () => {
         .sp-auth-header p {
           font-size: 0.92rem;
           color: #5c6e69;
+        }
+
+        /* ROLE TABS */
+        .sp-role-tabs {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 8px;
+          padding: 5px;
+          border-radius: 12px;
+          background-color: #f3f1ec;
+          border: 1px solid #e3e0d8;
+          margin-bottom: 20px;
+        }
+
+        .sp-role-tab {
+          padding: 10px 8px;
+          border-radius: 8px;
+          border: none;
+          background: transparent;
+          color: #4e5d59;
+          font-size: 0.86rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.18s ease;
+        }
+
+        .sp-role-tab:hover {
+          color: #183f39;
+        }
+
+        .sp-role-tab.active {
+          background-color: #183f39;
+          color: #ffffff;
+          box-shadow: 0 2px 6px rgba(24, 63, 57, 0.18);
         }
 
         .sp-google-btn {

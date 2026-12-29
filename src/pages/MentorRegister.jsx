@@ -61,7 +61,7 @@ export default function MentorRegister() {
         "Your mentor application has been submitted. Please wait for admin approval."
       );
 
-      navigate("/mentors");
+      navigate("/provider-profile");
     } catch (err) {
       console.error(err);
 
@@ -273,10 +273,10 @@ export default function MentorRegister() {
 
                 <button
                   type="button"
-                  onClick={() => navigate("/mentors")}
+                  onClick={() => navigate("/provider-profile")}
                   className="sp-btn-back"
                 >
-                  ← Back to Mentors
+                  ← Go to My Profile
                 </button>
               </div>
             </form>

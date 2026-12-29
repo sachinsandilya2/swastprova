@@ -63,7 +63,7 @@ export default function PsychologistRegister() {
         "Your psychologist application has been submitted. Please wait for admin approval."
       );
 
-      navigate("/psychologists");
+      navigate("/provider-profile");
     } catch (err) {
       console.error(err);
 
@@ -291,10 +291,10 @@ export default function PsychologistRegister() {
 
                 <button
                   type="button"
-                  onClick={() => navigate("/psychologists")}
+                  onClick={() => navigate("/provider-profile")}
                   className="sp-btn-back"
                 >
-                  ← Back to Psychologists
+                  ← Go to My Profile
                 </button>
               </div>
             </form>
