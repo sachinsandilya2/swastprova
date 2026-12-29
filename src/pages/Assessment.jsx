@@ -1,2229 +1,1523 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  addDoc,
-  collection,
-  getDocs,
-  query,
-  serverTimestamp,
-  where,
-} from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
+import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "https://swastprova-2.onrender.com";
-
-const initialScstForm = {
-  relatedIncident: "",
-  incidentType: "",
-  facingThreat: "",
-  feelsUnsafe: "",
-  description: "",
+const getRiskBand = (score) => {
+  const value = Number(score) || 0;
+  if (value <= 30) return "Low";
+  if (value <= 60) return "Moderate";
+  if (value <= 85) return "High";
+  return "Critical";
 };
 
-const initialPersonalForm = {
-  situation: "",
+const getRiskClass = (risk) => {
+  const value = String(risk || "").toLowerCase();
+  if (value === "critical") return "critical";
+  if (value === "high") return "high";
+  if (value === "moderate") return "moderate";
+  return "low";
 };
 
-const incidentTypes = [
-  "Caste-based discrimination",
-  "Abuse / Violence",
-  "Threat / Intimidation",
-  "Social Boycott",
-  "Sexual Violence",
-  "Murder / Grievous Hurt",
-  "Arson / Property Damage",
-  "Other",
-];
+const getTrend = (current, previous) => {
+  if (previous === null || previous === undefined) {
+    return { label: "First Assessment", icon: "•", className: "neutral" };
+  }
 
-export default function Assessment() {
+  const change = Number(current) - Number(previous);
+
+  if (change > 3) {
+    return { label: "Worsening", icon: "↗", className: "up" };
+  }
+  if (change < -3) {
+    return { label: "Improving", icon: "↘", className: "down" };
+  }
+  return { label: "Stable", icon: "→", className: "stable" };
+};
+
+const getPrediction = (current, previous) => {
+  const score = Number(current) || 0;
+
+  if (score >= 86) {
+    return {
+      level: "Critical",
+      title: "Immediate Review Recommended",
+      text: "The current distress indicator is in the Critical range. Human safety review and appropriate support pathways should be prioritized.",
+    };
+  }
+
+  if (previous !== null && previous !== undefined) {
+    const change = score - Number(previous);
+
+    if (change >= 15) {
+      return {
+        level: "High",
+        title: "Significant Escalation Signal",
+        text: "The distress score has increased substantially compared with the previous assessment. Timely human review is recommended.",
+      };
+    }
+
+    if (change >= 8 || score >= 61) {
+      return {
+        level: "High",
+        title: "Elevated Escalation Risk",
+        text: "The current score or recent trend indicates elevated distress. Follow-up and appropriate human support are recommended.",
+      };
+    }
+
+    if (change < -3) {
+      return {
+        level: "Positive",
+        title: "Positive Change Observed",
+        text: "The current score has decreased compared with the previous assessment. Continue monitoring to confirm the trend.",
+      };
+    }
+  }
+
+  if (score >= 61) {
+    return {
+      level: "High",
+      title: "Elevated Distress",
+      text: "The current assessment indicates elevated distress. Continued monitoring and timely support may be appropriate.",
+    };
+  }
+
+  return {
+    level: "Monitoring",
+    title: "Continue Monitoring",
+    text: "The available assessment data does not indicate a major escalation. Continue scheduled monitoring and follow-up.",
+  };
+};
+
+const formatDate = (value) => {
+  if (!value) return "Not available";
+
+  try {
+    if (typeof value?.toDate === "function") {
+      return value.toDate().toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Not available";
+
+    return date.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "Not available";
+  }
+};
+
+const getDateValue = (record) => {
+  if (record?.createdAt?.toMillis) return record.createdAt.toMillis();
+  if (record?.createdAt?.seconds) return record.createdAt.seconds * 1000;
+  const parsed = new Date(record?.createdAt || 0).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const getIncidentLabel = (value) => {
+  const labels = {
+    "Caste-based discrimination": "Caste-based Discrimination",
+    "Abuse / Violence": "Abuse / Violence",
+    "Threat / Intimidation": "Threat / Intimidation",
+    "Social Boycott": "Social Boycott",
+    "Sexual Violence": "Sexual Violence",
+    "Murder / Grievous Hurt": "Murder / Grievous Hurt",
+    "Arson / Property Damage": "Arson / Property Damage",
+    Other: "Other",
+  };
+  return labels[value] || value || "Not specified";
+};
+
+const normalizeStatus = (value, fallback = "Pending") => {
+  if (!value) return fallback;
+  return String(value)
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
+export default function VictimCaseDashboard() {
   const navigate = useNavigate();
 
-  const [activeSection, setActiveSection] = useState(null);
-  const [scstForm, setScstForm] = useState(initialScstForm);
-  const [personalForm, setPersonalForm] = useState(initialPersonalForm);
-
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [assessments, setAssessments] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [monitoringRecord, setMonitoringRecord] = useState(null);
+  const [showFullSummary, setShowFullSummary] = useState(false);
 
-  /* =========================
-     RISK HELPERS
-  ========================= */
-  const getDistressBand = (score) => {
-    const numericScore = Number(score);
-    if (Number.isNaN(numericScore)) return "Unknown";
-    if (numericScore <= 30) return "Low";
-    if (numericScore <= 60) return "Moderate";
-    if (numericScore <= 85) return "High";
-    return "Critical";
-  };
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
-  const getTrend = (previousScore, currentScore) => {
-    if (
-      previousScore === null ||
-      previousScore === undefined ||
-      Number.isNaN(Number(previousScore))
-    ) {
-      return {
-        label: "Baseline",
-        direction: "baseline",
-        change: null,
-        description: "No previous assessment is available for comparison.",
-      };
-    }
-
-    const previous = Number(previousScore);
-    const current = Number(currentScore);
-    const change = current - previous;
-
-    if (change >= 5) {
-      return {
-        label: "Worsening",
-        direction: "up",
-        change,
-        description:
-          "The current distress score is higher than the previous assessment.",
-      };
-    }
-
-    if (change <= -5) {
-      return {
-        label: "Improving",
-        direction: "down",
-        change,
-        description:
-          "The current distress score is lower than the previous assessment.",
-      };
-    }
-
-    return {
-      label: "Stable",
-      direction: "stable",
-      change,
-      description:
-        "The current distress score is relatively close to the previous assessment.",
-    };
-  };
-
-  const getPrediction = (score, trend, emergency) => {
-    const numericScore = Number(score);
-
-    if (emergency || numericScore >= 86) {
-      return {
-        level: "Critical Monitoring Priority",
-        message:
-          "Current indicators suggest that immediate human review and appropriate safety/support pathways should be considered.",
-      };
-    }
-
-    if (trend.label === "Worsening" && numericScore >= 61) {
-      return {
-        level: "Elevated Escalation Risk",
-        message:
-          "The distress level is elevated and the recent trend is worsening. Closer human follow-up is recommended.",
-      };
-    }
-
-    if (trend.label === "Worsening") {
-      return {
-        level: "Possible Escalation",
-        message:
-          "The recent distress trend is worsening. Continued monitoring and support follow-up are recommended.",
-      };
-    }
-
-    if (numericScore >= 61) {
-      return {
-        level: "High Monitoring Priority",
-        message:
-          "The current distress level is elevated. Timely human review and closer follow-up are recommended.",
-      };
-    }
-
-    if (numericScore >= 31) {
-      return {
-        level: "Continued Monitoring",
-        message:
-          "Periodic reassessment and appropriate support follow-up are recommended.",
-      };
-    }
-
-    return {
-      level: "Routine Monitoring",
-      message:
-        "Continue periodic monitoring and use available support resources when needed.",
-    };
-  };
-
-  /* =========================
-     SUPPORT / REVIEW WORKFLOW
-  ========================= */
-  const getSupportRecommendation = ({
-    riskBand,
-    safetyFlag,
-    safetyPriority,
-  }) => {
-    if (safetyFlag || riskBand === "Critical") {
-      return {
-        reviewRequired: true,
-        reviewStatus: "Pending",
-        supportRecommendation:
-          "Immediate human review and appropriate safety/support pathway should be considered.",
-        supportPath: safetyFlag
-          ? "Protection Support / Emergency Support"
-          : "Emergency Support / Psychologist",
-        followUpRequired: true,
-        followUpStatus: "Pending",
-        priority:
-          safetyPriority || (riskBand === "Critical" ? "Critical" : "High"),
-      };
-    }
-
-    if (riskBand === "High") {
-      return {
-        reviewRequired: true,
-        reviewStatus: "Pending",
-        supportRecommendation:
-          "Timely human review and closer support follow-up are recommended.",
-        supportPath: "Psychologist / Protection Support",
-        followUpRequired: true,
-        followUpStatus: "Pending",
-        priority: safetyPriority || "High",
-      };
-    }
-
-    if (riskBand === "Moderate") {
-      return {
-        reviewRequired: true,
-        reviewStatus: "Pending",
-        supportRecommendation:
-          "Support review and periodic follow-up are recommended.",
-        supportPath: "Psychologist / Mentorship",
-        followUpRequired: true,
-        followUpStatus: "Pending",
-        priority: safetyPriority || "Moderate",
-      };
-    }
-
-    return {
-      reviewRequired: false,
-      reviewStatus: "Not Required",
-      supportRecommendation: "Continue periodic monitoring.",
-      supportPath: "Routine Monitoring",
-      followUpRequired: true,
-      followUpStatus: "Scheduled",
-      priority: safetyPriority || "Normal",
-    };
-  };
-
-  /* =========================
-     PREVIOUS ASSESSMENT
-  ========================= */
-  const getPreviousAssessment = async (userId) => {
-    if (!userId) return null;
-
-    try {
-      const q = query(
-        collection(db, "distressAssessments"),
-        where("userId", "==", userId)
-      );
-
-      const snapshot = await getDocs(q);
-      if (snapshot.empty) return null;
-
-      const assessments = snapshot.docs.map((doc) => {
-        const data = doc.data();
-        let createdTime = 0;
-
-        if (data.createdAt?.toMillis) {
-          createdTime = data.createdAt.toMillis();
-        } else if (data.createdAt?.seconds) {
-          createdTime = data.createdAt.seconds * 1000;
-        } else if (data.timestamp) {
-          createdTime = new Date(data.timestamp).getTime();
-        }
-
-        return {
-          id: doc.id,
-          ...data,
-          _createdTime: createdTime,
-        };
-      });
-
-      assessments.sort(
-        (a, b) => Number(b._createdTime) - Number(a._createdTime)
-      );
-
-      return assessments[0] || null;
-    } catch (err) {
-      console.error("Previous assessment error:", err);
-      return null;
-    }
-  };
-
-  /* =========================
-     CREATE ALERT
-  ========================= */
-  const createRiskAlert = async ({
-    userId,
-    assessmentId,
-    score,
-    riskBand,
-    safetyFlag,
-    safetyPriority,
-    reason,
-    recommendedAction,
-    supportRecommendation,
-  }) => {
-    if (!userId) return null;
-
-    try {
-      const alertType =
-        riskBand === "Critical"
-          ? "CRITICAL_RISK"
-          : riskBand === "High"
-          ? "HIGH_RISK"
-          : safetyFlag
-          ? "SAFETY_ALERT"
-          : "MONITORING_ALERT";
-
-      const reviewRequired =
-        riskBand === "High" || riskBand === "Critical" || safetyFlag;
-
-      const followUpRequired = riskBand !== "Low" || safetyFlag;
-
-      const alertRef = await addDoc(collection(db, "alerts"), {
-        userId,
-        assessmentId: assessmentId || null,
-        score: Number(score),
-        riskLevel: riskBand,
-        alertType,
-        safetyFlag: Boolean(safetyFlag),
-        safetyPriority: safetyPriority || "Normal",
-        reason: reason || "Assessment result requires monitoring/review.",
-        recommendedAction:
-          recommendedAction ||
-          "Human review and appropriate support follow-up.",
-        reviewRequired,
-        reviewStatus: reviewRequired ? "Pending" : "Not Required",
-        supportRecommendation:
-          supportRecommendation ||
-          recommendedAction ||
-          "Continue periodic monitoring.",
-        supportStatus: reviewRequired ? "Recommended" : "Routine",
-        followUpRequired,
-        followUpStatus: followUpRequired ? "Pending" : "Not Required",
-        status: "New",
-        createdAt: serverTimestamp(),
-        reviewedBy: null,
-        reviewedAt: null,
-        supportProvidedBy: null,
-        supportProvidedAt: null,
-        followUpCompletedAt: null,
-      });
-
-      return alertRef.id;
-    } catch (err) {
-      console.error("Risk alert creation error:", err);
-      return null;
-    }
-  };
-
-  /* =========================
-     DYNAMIC MONITORING
-  ========================= */
-  const createDynamicMonitoringRecord = async ({
-    normalizedResult,
-    assessmentType,
-    incidentContext = {},
-  }) => {
-    const numericScore = Number(normalizedResult.score);
-
-    if (
-      Number.isNaN(numericScore) ||
-      numericScore < 0 ||
-      numericScore > 100
-    ) {
-      return null;
-    }
-
-    const user = auth.currentUser;
-
-    if (!user) {
-      const riskBand = getDistressBand(numericScore);
-      const emergency =
-        normalizedResult.emergency === true ||
-        String(normalizedResult.stage || "")
-          .toLowerCase()
-          .includes("critical");
-      const trend = getTrend(null, numericScore);
-      const prediction = getPrediction(numericScore, trend, emergency);
-      const safetyFlag = false;
-      const safetyPriority =
-        riskBand === "Critical"
-          ? "Critical"
-          : riskBand === "High"
-          ? "High"
-          : riskBand === "Moderate"
-          ? "Moderate"
-          : "Normal";
-
-      const workflow = getSupportRecommendation({
-        riskBand,
-        safetyFlag,
-        safetyPriority,
-      });
-
-      const localRecord = {
-        id: null,
-        score: numericScore,
-        riskBand,
-        previousScore: null,
-        scoreChange: null,
-        trend: trend.label,
-        trendDirection: trend.direction,
-        trendDescription: trend.description,
-        predictionLevel: prediction.level,
-        predictionMessage: prediction.message,
-        emergency,
-        safetyFlag,
-        safetyPriority,
-        alertId: null,
-        reviewRequired: workflow.reviewRequired,
-        reviewStatus: workflow.reviewStatus,
-        supportRecommendation: workflow.supportRecommendation,
-        supportPath: workflow.supportPath,
-        supportStatus: workflow.reviewRequired ? "Recommended" : "Routine",
-        followUpRequired: workflow.followUpRequired,
-        followUpStatus: workflow.followUpStatus,
-        savedToFirebase: false,
-      };
-
-      setMonitoringRecord(localRecord);
-      return localRecord;
-    }
-
-    try {
-      const previousAssessment = await getPreviousAssessment(user.uid);
-      const previousScore =
-        previousAssessment && previousAssessment.score !== undefined
-          ? Number(previousAssessment.score)
-          : null;
-
-      const trend = getTrend(previousScore, numericScore);
-      const emergency =
-        normalizedResult.emergency === true ||
-        String(normalizedResult.stage || "")
-          .toLowerCase()
-          .includes("critical");
-      const riskBand = getDistressBand(numericScore);
-
-      const safetyFlag =
-        incidentContext.facingThreat === "Yes" &&
-        incidentContext.feelsUnsafe === "Yes";
-
-      let safetyPriority = "Normal";
-      if (safetyFlag && riskBand === "Critical") {
-        safetyPriority = "Critical";
-      } else if (
-        safetyFlag &&
-        (riskBand === "High" || riskBand === "Moderate")
-      ) {
-        safetyPriority = "High";
-      } else if (safetyFlag) {
-        safetyPriority = "High";
-      } else if (riskBand === "Critical") {
-        safetyPriority = "Critical";
-      } else if (riskBand === "High") {
-        safetyPriority = "High";
-      } else if (riskBand === "Moderate") {
-        safetyPriority = "Moderate";
+  useEffect(() => {
+    const loadCaseData = async () => {
+      if (!user) {
+        setAssessments([]);
+        setAlerts([]);
+        setLoading(false);
+        return;
       }
 
-      const prediction = getPrediction(
-        numericScore,
-        trend,
-        emergency || safetyFlag
-      );
+      try {
+        setLoading(true);
+        setError("");
 
-      const workflow = getSupportRecommendation({
-        riskBand,
-        safetyFlag,
-        safetyPriority,
-      });
-
-      let recommendedAction = "Continue periodic monitoring.";
-      if (riskBand === "Moderate") {
-        recommendedAction =
-          "Consider follow-up monitoring and appropriate support review.";
-      }
-      if (riskBand === "High") {
-        recommendedAction =
-          "Human review, timely support and closer follow-up are recommended.";
-      }
-      if (riskBand === "Critical") {
-        recommendedAction =
-          "Immediate human review and appropriate safety/support pathways should be considered.";
-      }
-      if (safetyFlag) {
-        recommendedAction =
-          "Safety concern detected. Consider immediate human review and appropriate protection/support pathway.";
-      }
-
-      const reasonParts = [
-        `Current distress score: ${numericScore}/100.`,
-        `Risk level: ${riskBand}.`,
-      ];
-
-      if (previousScore !== null) {
-        reasonParts.push(`Previous score: ${previousScore}/100.`);
-        if (trend.change !== null) {
-          const sign = trend.change > 0 ? "+" : "";
-          reasonParts.push(`Change: ${sign}${trend.change}.`);
-        }
-        reasonParts.push(`Trend: ${trend.label}.`);
-      }
-
-      if (incidentContext.facingThreat === "Yes") {
-        reasonParts.push("User reported facing a threat.");
-      }
-      if (incidentContext.feelsUnsafe === "Yes") {
-        reasonParts.push("User reported feeling unsafe.");
-      }
-
-      const assessmentRef = await addDoc(
-        collection(db, "distressAssessments"),
-        {
-          userId: user.uid,
-          assessmentType,
-          score: numericScore,
-          riskBand,
-          stage: normalizedResult.stage || riskBand,
-          previousScore,
-          previousAssessmentId: previousAssessment?.id || null,
-          scoreChange: trend.change,
-          trend: trend.label,
-          trendDirection: trend.direction,
-          trendDescription: trend.description,
-          predictionLevel: prediction.level,
-          predictionMessage: prediction.message,
-          emergency,
-          safetyFlag,
-          safetyPriority,
-          incidentContext,
-          summary: normalizedResult.summary || "",
-          indicators: normalizedResult.indicators || [],
-          professional: normalizedResult.professional || [],
-          recommendedActions: normalizedResult.doNow || [],
-          avoid: normalizedResult.avoid || [],
-          supportOptions: normalizedResult.support || [],
-          reviewRequired: workflow.reviewRequired,
-          reviewStatus: workflow.reviewStatus,
-          supportRecommendation: workflow.supportRecommendation,
-          supportPath: workflow.supportPath,
-          supportStatus: workflow.reviewRequired ? "Recommended" : "Routine",
-          followUpRequired: workflow.followUpRequired,
-          followUpStatus: workflow.followUpStatus,
-          createdAt: serverTimestamp(),
-          source: "SWASTPROVA Assessment",
-          monitoringType: "PS-94 Dynamic Distress Monitoring",
-        }
-      );
-
-      let alertId = null;
-      if (riskBand === "High" || riskBand === "Critical" || safetyFlag) {
-        alertId = await createRiskAlert({
-          userId: user.uid,
-          assessmentId: assessmentRef.id,
-          score: numericScore,
-          riskBand,
-          safetyFlag,
-          safetyPriority,
-          reason: reasonParts.join(" "),
-          recommendedAction,
-          supportRecommendation: workflow.supportRecommendation,
-        });
-      }
-
-      const finalRecord = {
-        id: assessmentRef.id,
-        score: numericScore,
-        riskBand,
-        previousScore,
-        scoreChange: trend.change,
-        trend: trend.label,
-        trendDirection: trend.direction,
-        trendDescription: trend.description,
-        predictionLevel: prediction.level,
-        predictionMessage: prediction.message,
-        emergency,
-        safetyFlag,
-        safetyPriority,
-        alertId,
-        reviewRequired: workflow.reviewRequired,
-        reviewStatus: workflow.reviewStatus,
-        supportRecommendation: workflow.supportRecommendation,
-        supportPath: workflow.supportPath,
-        supportStatus: workflow.reviewRequired ? "Recommended" : "Routine",
-        followUpRequired: workflow.followUpRequired,
-        followUpStatus: workflow.followUpStatus,
-        savedToFirebase: true,
-      };
-
-      setMonitoringRecord(finalRecord);
-      return finalRecord;
-    } catch (err) {
-      console.error("Dynamic monitoring error:", err);
-      return null;
-    }
-  };
-
-  /* =========================
-     FORM HANDLERS
-  ========================= */
-  const handleScstChange = (e) => {
-    const { name, value } = e.target;
-    setScstForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handlePersonalChange = (e) => {
-    const { name, value } = e.target;
-    setPersonalForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const openSection = (section) => {
-    setActiveSection(section);
-    setResult(null);
-    setMonitoringRecord(null);
-    setError("");
-  };
-
-  /* =========================
-     SC/ST SUBMIT
-  ========================= */
-  const submitScstAssessment = async (e) => {
-    e.preventDefault();
-    setError("");
-
-    if (!scstForm.relatedIncident) {
-      setError(
-        "Please select whether the situation is related to an incident."
-      );
-      return;
-    }
-
-    if (scstForm.relatedIncident === "Yes" && !scstForm.incidentType) {
-      setError("Please select the incident type.");
-      return;
-    }
-
-    if (!scstForm.facingThreat) {
-      setError("Please select whether you are facing any threat.");
-      return;
-    }
-
-    if (!scstForm.feelsUnsafe) {
-      setError("Please select whether you currently feel unsafe.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/assessment/analyze`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          assessmentType: "scst",
-          relatedIncident: scstForm.relatedIncident,
-          incidentType: scstForm.incidentType,
-          facingThreat: scstForm.facingThreat,
-          feelsUnsafe: scstForm.feelsUnsafe,
-          description: scstForm.description,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data?.message || data?.error || "Assessment failed."
+        const assessmentRef = collection(db, "distressAssessments");
+        const assessmentQuery = query(
+          assessmentRef,
+          where("userId", "==", user.uid),
+          limit(50)
         );
-      }
+        const assessmentSnapshot = await getDocs(assessmentQuery);
+        const records = assessmentSnapshot.docs.map((item) => ({
+          id: item.id,
+          ...item.data(),
+        }));
+        records.sort((a, b) => getDateValue(b) - getDateValue(a));
+        setAssessments(records);
 
-      setResult(data);
-
-      const normalized = normalizeResult(data);
-      await createDynamicMonitoringRecord({
-        normalizedResult: normalized,
-        assessmentType: "SC/ST Incident Assessment",
-        incidentContext: {
-          relatedIncident: scstForm.relatedIncident,
-          incidentType: scstForm.incidentType,
-          facingThreat: scstForm.facingThreat,
-          feelsUnsafe: scstForm.feelsUnsafe,
-        },
-      });
-    } catch (err) {
-      console.error("SC/ST assessment error:", err);
-      setError(err.message || "Unable to complete the assessment.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /* =========================
-     PERSONAL SUBMIT
-  ========================= */
-  const submitPersonalAssessment = async (e) => {
-    e.preventDefault();
-    setError("");
-
-    const text = personalForm.situation.trim();
-
-    if (!text) {
-      setError("Please describe your current situation.");
-      return;
-    }
-
-    if (text.length < 30) {
-      setError(
-        "Please provide a little more detail so the assessment can be meaningful."
-      );
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/assessment/analyze`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          assessmentType: "personal",
-          text,
-          situation: text,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data?.message || data?.error || "Assessment failed."
+        const alertRef = collection(db, "alerts");
+        const alertQuery = query(
+          alertRef,
+          where("userId", "==", user.uid),
+          limit(50)
         );
+        const alertSnapshot = await getDocs(alertQuery);
+        const alertRecords = alertSnapshot.docs.map((item) => ({
+          id: item.id,
+          ...item.data(),
+        }));
+        alertRecords.sort((a, b) => getDateValue(b) - getDateValue(a));
+        setAlerts(alertRecords);
+      } catch (err) {
+        console.error("CASE DASHBOARD ERROR:", err);
+        setError("Unable to load case monitoring data. Please try again.");
+      } finally {
+        setLoading(false);
       }
-
-      setResult(data);
-
-      const normalized = normalizeResult(data);
-      await createDynamicMonitoringRecord({
-        normalizedResult: normalized,
-        assessmentType: "Personal Distress Assessment",
-        incidentContext: {
-          situationProvided: true,
-        },
-      });
-    } catch (err) {
-      console.error("Personal assessment error:", err);
-      setError(err.message || "Unable to complete the assessment.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /* =========================
-     RESULT HELPERS
-  ========================= */
-  const getRiskClass = (risk) => {
-    switch (String(risk).toLowerCase()) {
-      case "low":
-        return "low";
-      case "moderate":
-        return "moderate";
-      case "high":
-        return "high";
-      case "critical":
-        return "critical";
-      default:
-        return "unknown";
-    }
-  };
-
-  const getTrendClass = (trend) => {
-    switch (trend) {
-      case "Worsening":
-        return "worsening";
-      case "Improving":
-        return "improving";
-      case "Stable":
-        return "stable";
-      default:
-        return "baseline";
-    }
-  };
-
-  const getValue = (obj, keys, fallback = "") => {
-    for (const key of keys) {
-      if (obj && obj[key] !== undefined && obj[key] !== null) {
-        return obj[key];
-      }
-    }
-    return fallback;
-  };
-
-  const getArray = (obj, keys) => {
-    for (const key of keys) {
-      if (Array.isArray(obj?.[key])) {
-        return obj[key];
-      }
-    }
-    return [];
-  };
-
-  const normalizeResult = (apiResult) => {
-    const source =
-      apiResult?.result ||
-      apiResult?.analysis ||
-      apiResult?.data ||
-      apiResult ||
-      {};
-
-    const rawScore = getValue(
-      source,
-      ["distressScore", "distress_score", "score", "mentalHealthScore"],
-      0
-    );
-
-    const numericScore = Number(rawScore);
-    const score = Number.isNaN(numericScore)
-      ? 0
-      : Math.max(0, Math.min(100, numericScore));
-
-    const stage = getValue(
-      source,
-      ["stage", "riskLevel", "risk_level", "severity", "distressLevel"],
-      getDistressBand(score)
-    );
-
-    const summary = getValue(source, ["summary", "message", "overview"], "");
-
-    const emergency =
-      Boolean(
-        getValue(
-          source,
-          ["emergency", "emergencyFlag", "emergency_flag", "urgent"],
-          false
-        )
-      ) || String(stage).toLowerCase().includes("critical");
-
-    return {
-      score,
-      stage,
-      summary,
-      indicators: getArray(source, ["indicators", "riskIndicators", "signs"]),
-      professional: getArray(source, [
-        "professional",
-        "professionalSupport",
-        "professionalRecommendations",
-      ]),
-      doNow: getArray(source, [
-        "doNow",
-        "actions",
-        "recommendedActions",
-        "immediateActions",
-      ]),
-      avoid: getArray(source, ["avoid", "thingsToAvoid"]),
-      support: getArray(source, ["support", "supportOptions", "resources"]),
-      emergency,
     };
-  };
 
-  /* =========================
-     DYNAMIC MONITORING UI
-  ========================= */
-  const renderDynamicMonitoring = () => {
-    if (!monitoringRecord) return null;
+    loadCaseData();
+  }, [user]);
 
-    const {
-      score,
-      riskBand,
-      previousScore,
-      scoreChange,
-      trend,
-      trendDescription,
-      predictionLevel,
-      predictionMessage,
-      safetyFlag,
-      safetyPriority,
-      savedToFirebase,
-      alertId,
-      reviewRequired,
-      reviewStatus,
-      supportRecommendation,
-      supportPath,
-      supportStatus,
-      followUpRequired,
-      followUpStatus,
-    } = monitoringRecord;
+  const latest = assessments[0] || null;
+  const previous = assessments[1] || null;
 
-    const isHighOrCritical =
-      riskBand === "High" || riskBand === "Critical";
-    const isCritical = riskBand === "Critical";
+  const currentScore = Number(latest?.score ?? latest?.distressScore) || 0;
+  const previousScore =
+    previous?.score !== undefined && previous?.score !== null
+      ? Number(previous.score)
+      : previous?.distressScore !== undefined && previous?.distressScore !== null
+      ? Number(previous.distressScore)
+      : null;
 
+  const riskBand = getRiskBand(currentScore);
+  const riskClass = getRiskClass(riskBand);
+  const trend = getTrend(currentScore, previousScore);
+  const prediction = getPrediction(currentScore, previousScore);
+  const scoreChange =
+    previousScore === null ? null : currentScore - previousScore;
+
+  const incidentContext = latest?.incidentContext || {};
+  const incidentType =
+    incidentContext?.incidentType || latest?.incidentType || "Not specified";
+  const facingThreat =
+    incidentContext?.facingThreat || latest?.facingThreat || "";
+  const feelsUnsafe =
+    incidentContext?.feelsUnsafe || latest?.feelsUnsafe || "";
+  const description =
+    incidentContext?.description ||
+    latest?.summary ||
+    latest?.description ||
+    "No additional incident description was recorded.";
+
+  const safetyFlag =
+    latest?.safetyFlag === true ||
+    latest?.emergency === true ||
+    (facingThreat === "yes" && feelsUnsafe === "yes");
+
+  const safetyPriority = useMemo(() => {
+    if (safetyFlag || riskBand === "Critical") return "Immediate";
+    if (riskBand === "High") return "Priority";
+    if (riskBand === "Moderate") return "Monitor";
+    return "Routine";
+  }, [safetyFlag, riskBand]);
+
+  const latestAlert = useMemo(() => {
+    if (!latest || alerts.length === 0) return null;
+
+    const linkedAlert = alerts.find(
+      (alert) => alert.assessmentId === latest.id
+    );
+    if (linkedAlert) return linkedAlert;
+
+    const sameScoreAlert = alerts.find(
+      (alert) =>
+        Number(alert.score) === Number(latest.score) &&
+        getDateValue(alert) >= getDateValue(latest) - 24 * 60 * 60 * 1000
+    );
+    return sameScoreAlert || null;
+  }, [latest, alerts]);
+
+  const reviewRequired = useMemo(() => {
+    if (latest?.reviewRequired !== undefined)
+      return latest.reviewRequired === true;
+    if (latestAlert?.reviewRequired !== undefined)
+      return latestAlert.reviewRequired === true;
+    return riskBand === "High" || riskBand === "Critical" || safetyFlag;
+  }, [latest, latestAlert, riskBand, safetyFlag]);
+
+  const reviewStatus = useMemo(() => {
+    return normalizeStatus(
+      latest?.reviewStatus || latestAlert?.reviewStatus,
+      reviewRequired ? "Pending" : "Not Required"
+    );
+  }, [latest, latestAlert, reviewRequired]);
+
+  const supportRecommendation = useMemo(() => {
     return (
-      <div
-        className={`sp-card sp-mon-card ${
-          isCritical ? "alert-critical" : isHighOrCritical ? "alert-high" : ""
-        }`}
-      >
-        <div className="sp-card-head">
-          <div>
-            <span className="sp-kicker">PS-94 MONITORING</span>
-            <h3>Dynamic Distress Monitoring</h3>
-            <p className="sp-sub">
-              Current assessment compared against previous records to track
-              trends and escalation signals.
-            </p>
-          </div>
-          <span className={`sp-risk-pill ${getRiskClass(riskBand)}`}>
-            {riskBand}
-          </span>
-        </div>
+      latest?.supportRecommendation ||
+      latestAlert?.supportRecommendation ||
+      (riskBand === "Critical"
+        ? "Immediate human review and appropriate safety/support pathways should be considered."
+        : riskBand === "High"
+        ? "Human review, timely support and closer follow-up are recommended."
+        : safetyFlag
+        ? "Safety concern detected. Appropriate human review and protection/support pathway should be considered."
+        : riskBand === "Moderate"
+        ? "Consider follow-up monitoring and appropriate support review."
+        : "Continue periodic monitoring.")
+    );
+  }, [latest, latestAlert, riskBand, safetyFlag]);
 
-        {isHighOrCritical && (
-          <div
-            className={`sp-alert-banner ${
-              isCritical ? "critical" : "warning"
-            }`}
-          >
-            <strong>
-              {isCritical ? "Critical Risk Alert" : "High Risk Alert"}
-            </strong>
-            <p>
-              {isCritical
-                ? "Immediate human review and appropriate safety/support pathways should be considered."
-                : "Timely human review and closer follow-up may be appropriate."}
-            </p>
-          </div>
-        )}
+  const supportPath = useMemo(() => {
+    return (
+      latest?.supportPath ||
+      latestAlert?.supportPath ||
+      (riskBand === "Critical"
+        ? "Emergency Support + Human Review"
+        : safetyFlag || riskBand === "High"
+        ? "Protection Support + Human Review"
+        : riskBand === "Moderate"
+        ? "Psychologist / Support Review"
+        : "Routine Monitoring")
+    );
+  }, [latest, latestAlert, riskBand, safetyFlag]);
 
-        {safetyFlag && (
-          <div className="sp-alert-banner critical">
-            <strong>Safety Concern Detected</strong>
-            <p>
-              You reported facing a threat and feeling unsafe. This increases
-              support priority without altering your numerical distress score.
-            </p>
-            <small>
-              Safety Priority: <strong>{safetyPriority}</strong>
-            </small>
-          </div>
-        )}
+  const supportStatus = useMemo(() => {
+    return normalizeStatus(
+      latest?.supportStatus || latestAlert?.supportStatus,
+      reviewRequired ? "Recommended" : "Not Required"
+    );
+  }, [latest, latestAlert, reviewRequired]);
 
-        <div className="sp-mon-scores">
-          <div className="sp-mon-box">
-            <span>Current Score</span>
-            <strong>{score}/100</strong>
-          </div>
+  const followUpRequired = useMemo(() => {
+    if (latest?.followUpRequired !== undefined)
+      return latest.followUpRequired === true;
+    if (latestAlert?.followUpRequired !== undefined)
+      return latestAlert.followUpRequired === true;
+    return (
+      riskBand === "Moderate" ||
+      riskBand === "High" ||
+      riskBand === "Critical" ||
+      safetyFlag
+    );
+  }, [latest, latestAlert, riskBand, safetyFlag]);
 
-          <div className="sp-mon-box">
-            <span>Previous Score</span>
-            <strong>
-              {previousScore !== null && previousScore !== undefined
-                ? `${previousScore}/100`
-                : "Baseline"}
-            </strong>
-          </div>
+  const followUpStatus = useMemo(() => {
+    return normalizeStatus(
+      latest?.followUpStatus || latestAlert?.followUpStatus,
+      followUpRequired
+        ? assessments.length > 1
+          ? "In Progress"
+          : "Pending"
+        : "Not Required"
+    );
+  }, [latest, latestAlert, followUpRequired, assessments.length]);
 
-          <div className="sp-mon-box">
-            <span>Score Change</span>
-            <strong>
-              {scoreChange === null || scoreChange === undefined
-                ? "—"
-                : scoreChange > 0
-                ? `+${scoreChange}`
-                : scoreChange}
-            </strong>
-          </div>
-        </div>
+  const alertStatus = useMemo(() => {
+    return normalizeStatus(
+      latestAlert?.status,
+      latestAlert ? "New" : reviewRequired ? "Recommended" : "No Alert"
+    );
+  }, [latestAlert, reviewRequired]);
 
-        <div className="sp-mon-details">
-          <div className="sp-detail-tile">
-            <span>Trend</span>
-            <span className={`sp-trend-pill ${getTrendClass(trend)}`}>
-              {trend}
-            </span>
-            <p>{trendDescription}</p>
-          </div>
+  const caseId = useMemo(() => {
+    if (latest?.caseId) return latest.caseId;
+    if (latest?.incidentContext?.caseId) return latest.incidentContext.caseId;
+    if (latest?.id) return `SWP-${latest.id.slice(0, 8).toUpperCase()}`;
+    if (user?.uid) return `SWP-${user.uid.slice(0, 8).toUpperCase()}`;
+    return "SWP-PENDING";
+  }, [latest, user]);
 
-          <div className="sp-detail-tile">
-            <span>Dynamic Prediction</span>
-            <strong>{predictionLevel}</strong>
-            <p>{predictionMessage}</p>
-          </div>
-        </div>
+  const interventionStatus = useMemo(() => {
+    if (!latest) return "Not started";
+    if (latest.interventionStatus || latest.supportStatus) {
+      return latest.interventionStatus || latest.supportStatus;
+    }
+    if (riskBand === "Critical") return "Immediate review recommended";
+    if (riskBand === "High") return "Priority follow-up recommended";
+    if (riskBand === "Moderate") return "Monitoring and support";
+    return "Regular monitoring";
+  }, [latest, riskBand]);
 
-        {/* HUMAN REVIEW & SUPPORT WORKFLOW */}
-        <div className="sp-workflow-box">
-          <div className="sp-card-head">
-            <div>
-              <span className="sp-kicker">RESPONSE WORKFLOW</span>
-              <h4>Human Review &amp; Support Pathway</h4>
-            </div>
-            <span
-              className={`sp-wf-pill ${
-                reviewStatus === "Pending" ? "pending" : "normal"
-              }`}
-            >
-              {reviewStatus}
-            </span>
-          </div>
-
-          <div className="sp-wf-grid">
-            <div className="sp-wf-cell">
-              <span>Human Review</span>
-              <strong>{reviewRequired ? "Required" : "Not Required"}</strong>
-            </div>
-
-            <div className="sp-wf-cell">
-              <span>Review Status</span>
-              <strong>{reviewStatus}</strong>
-            </div>
-
-            <div className="sp-wf-cell">
-              <span>Priority</span>
-              <strong>{safetyPriority || "Normal"}</strong>
-            </div>
-
-            <div className="sp-wf-cell">
-              <span>Follow-up</span>
-              <strong>
-                {followUpRequired ? followUpStatus : "Not Required"}
-              </strong>
-            </div>
-          </div>
-
-          <div className="sp-wf-rec">
-            <span>Recommended Support</span>
-            <p>
-              {supportRecommendation || "Continue periodic monitoring."}
-            </p>
-          </div>
-
-          <div className="sp-wf-rec">
-            <span>Suggested Support Path</span>
-            <strong>{supportPath || "Routine Monitoring"}</strong>
-            <small>Support status: {supportStatus || "Routine"}</small>
-          </div>
-
-          <p className="sp-wf-note">
-            <strong>Workflow Note:</strong> This alert is marked for human
-            review. Swastprova does not automatically assign a human reviewer or
-            provide a medical diagnosis.
+  if (authLoading || loading) {
+    return (
+      <div className="vcd-page">
+        <div className="vcd-state-card">
+          <div className="vcd-spinner" />
+          <p>
+            {authLoading
+              ? "Verifying session..."
+              : "Loading case monitoring records..."}
           </p>
-
-          {alertId && (
-            <p className="sp-alert-ref">
-              ✓ Alert created and linked with this assessment.
-            </p>
-          )}
         </div>
-
-        {savedToFirebase ? (
-          <div className="sp-fb-status ok">
-            ✓ Dynamic monitoring record, review workflow, and follow-up status
-            saved to your account.
-          </div>
-        ) : (
-          <div className="sp-fb-status neutral">
-            Sign in to permanently save your monitoring history and alerts.
-          </div>
-        )}
-
-        <p className="sp-micro-note">
-          <strong>Monitoring only:</strong> This score is intended for
-          screening, monitoring, and support prioritization. It is not a medical
-          diagnosis.
-        </p>
+        <DashboardStyles />
       </div>
     );
-  };
+  }
 
-  /* =========================
-     SUPPORT ACTIONS
-  ========================= */
-  const renderSupportActions = () => {
-    if (!monitoringRecord) return null;
-
-    const {
-      riskBand,
-      safetyFlag,
-      supportRecommendation,
-      followUpRequired,
-    } = monitoringRecord;
-
-    const needsPrioritySupport =
-      riskBand === "High" || riskBand === "Critical" || safetyFlag;
-
-    if (!needsPrioritySupport) {
-      return (
-        <div className="sp-card">
-          <span className="sp-kicker">NEXT STEP</span>
-          <h3>Continue Monitoring</h3>
-          <p className="sp-sub">
-            Your current result does not indicate a priority safety alert.
-            Periodic monitoring and support remain available.
+  if (!user) {
+    return (
+      <div className="vcd-page">
+        <div className="vcd-state-card">
+          <span className="vcd-pill">PROTECTED ACCESS</span>
+          <h1>Login Required</h1>
+          <p>
+            Please sign in to access your case monitoring dashboard and
+            longitudinal distress records.
           </p>
+          <button
+            className="vcd-btn-primary"
+            onClick={() => navigate("/login")}
+          >
+            Sign in to Continue →
+          </button>
+        </div>
+        <DashboardStyles />
+      </div>
+    );
+  }
 
-          <div className="sp-btn-row">
+  const isLongDescription = description.length > 180;
+  const visibleDescription =
+    isLongDescription && !showFullSummary
+      ? `${description.slice(0, 180)}...`
+      : description;
+
+  return (
+    <div className="vcd-page">
+      <div className="vcd-container">
+        {/* ================= HEADER ================= */}
+        <header className="vcd-header">
+          <div>
+            <span className="vcd-eyebrow">
+              SWASTPROVA &bull; PS-94 CASE MONITORING
+            </span>
+            <h1>Victim Case Dashboard</h1>
+            <p>
+              Consolidated view of distress monitoring, incident context, risk
+              trends, and human-in-the-loop support pathways.
+            </p>
+          </div>
+
+          <div className="vcd-header-actions">
             <button
-              type="button"
-              className="sp-btn-secondary"
+              className="vcd-btn-secondary"
               onClick={() => navigate("/progress")}
             >
-              View Progress
+              ← Progress
             </button>
-
             <button
-              type="button"
-              className="sp-btn-primary"
-              onClick={() => navigate("/psychologists")}
+              className="vcd-btn-primary"
+              onClick={() => navigate("/assessment")}
             >
-              Talk to Psychologist →
+              + New Assessment
             </button>
           </div>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        className={`sp-card ${
-          riskBand === "Critical" ? "alert-critical" : "alert-high"
-        }`}
-      >
-        <span className="sp-kicker">HUMAN SUPPORT PATHWAY</span>
-        <h3>
-          {riskBand === "Critical"
-            ? "Immediate Human Support"
-            : "Timely Human Support"}
-        </h3>
-        <p className="sp-sub">
-          {supportRecommendation ||
-            "Human review and appropriate support follow-up are recommended."}
-        </p>
-
-        <div className="sp-btn-row">
-          <button
-            type="button"
-            className="sp-btn-primary"
-            onClick={() => navigate("/psychologists")}
-          >
-            Talk to Psychologist →
-          </button>
-
-          <button
-            type="button"
-            className="sp-btn-secondary"
-            onClick={() => navigate("/protection-support")}
-          >
-            Protection Support
-          </button>
-
-          {riskBand === "Critical" && (
-            <button
-              type="button"
-              className="sp-btn-danger"
-              onClick={() => navigate("/emergency-support")}
-            >
-              Emergency Support
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="sp-btn-secondary"
-            onClick={() => navigate("/progress")}
-          >
-            View Progress
-          </button>
-        </div>
-
-        {followUpRequired && (
-          <p className="sp-followup-banner">
-            ✓ Follow-up monitoring is recommended and can be compared with
-            future assessments.
-          </p>
-        )}
-      </div>
-    );
-  };
-
-  /* =========================
-     RESULT VIEW
-  ========================= */
-  const renderResult = () => {
-    if (!result) return null;
-
-    const normalized = normalizeResult(result);
-    const dynamicRiskBand = getDistressBand(normalized.score);
-
-    const isEmergency =
-      normalized.emergency ||
-      dynamicRiskBand === "Critical" ||
-      String(normalized.stage).toLowerCase().includes("critical");
-
-    return (
-      <div className="sp-result-wrap">
-        <div className="sp-result-head">
-          <span className="sp-pill">ASSESSMENT RESULT</span>
-          <h2>Your Current Assessment</h2>
-          <p>
-            This result is intended for screening and support prioritization.
-          </p>
-        </div>
-
-        {isEmergency && (
-          <div className="sp-urgent-callout">
-            <strong>Priority Support Recommended</strong>
-            <p>
-              Current indicators suggest that timely human review and
-              appropriate support pathways should be considered.
-            </p>
-            <button
-              type="button"
-              className="sp-btn-danger"
-              onClick={() => navigate("/emergency-support")}
-            >
-              Open Emergency Support →
-            </button>
-          </div>
-        )}
-
-        <div className="sp-score-banner">
-          <div>
-            <span>Distress Score</span>
-            <strong>
-              {normalized.score}
-              <small>/100</small>
-            </strong>
-          </div>
-
-          <span className={`sp-risk-pill ${getRiskClass(dynamicRiskBand)}`}>
-            {dynamicRiskBand} Risk
-          </span>
-        </div>
-
-        {renderDynamicMonitoring()}
-        {renderSupportActions()}
-
-        {normalized.summary && (
-          <div className="sp-card">
-            <h3>Assessment Summary</h3>
-            <p className="sp-body-copy">{normalized.summary}</p>
-          </div>
-        )}
-
-        {normalized.indicators.length > 0 && (
-          <div className="sp-card">
-            <h3>Observed Indicators</h3>
-            <ul className="sp-bullet-list">
-              {normalized.indicators.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {normalized.professional.length > 0 && (
-          <div className="sp-card">
-            <h3>Professional Support</h3>
-            <ul className="sp-bullet-list">
-              {normalized.professional.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {normalized.doNow.length > 0 && (
-          <div className="sp-card">
-            <h3>What You Can Do Now</h3>
-            <ul className="sp-bullet-list">
-              {normalized.doNow.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {normalized.avoid.length > 0 && (
-          <div className="sp-card">
-            <h3>Things to Avoid</h3>
-            <ul className="sp-bullet-list muted">
-              {normalized.avoid.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {normalized.support.length > 0 && (
-          <div className="sp-card">
-            <h3>Available Support</h3>
-            <ul className="sp-bullet-list">
-              {normalized.support.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="sp-disclaimer">
-          <strong>Important:</strong> This assessment is a screening and
-          support tool, not a medical diagnosis. Please consult a qualified
-          mental-health professional for clinical evaluation or treatment
-          decisions.
-        </div>
-
-        <button
-          type="button"
-          className="sp-btn-secondary full"
-          onClick={() => {
-            setResult(null);
-            setMonitoringRecord(null);
-            if (activeSection === "personal") {
-              setPersonalForm(initialPersonalForm);
-            }
-          }}
-        >
-          Take Assessment Again
-        </button>
-      </div>
-    );
-  };
-
-  /* =========================
-     MAIN UI
-  ========================= */
-  return (
-    <div className="sp-assess-page">
-      <div className="sp-assess-container">
-        <header className="sp-assess-hero">
-          <span className="sp-pill">
-            SWASTPROVA &bull; AI-ASSISTED ASSESSMENT
-          </span>
-          <h1>Understand Your Current Situation</h1>
-          <p>
-            This assessment helps identify distress indicators, monitor changes
-            over time, and connect you with appropriate support pathways.
-          </p>
         </header>
 
-        {!result && (
-          <>
-            <div className="sp-selector-grid">
-              <button
-                type="button"
-                className={`sp-selector-card ${
-                  activeSection === "scst" ? "active" : ""
-                }`}
-                onClick={() => openSection("scst")}
-              >
-                <span className="sp-kicker">OPTION 01</span>
-                <h3>Incident / SC-ST Assessment</h3>
-                <p>
-                  For users who want to share information related to
-                  discrimination, violence, threats, social boycott, or related
-                  incidents.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                className={`sp-selector-card ${
-                  activeSection === "personal" ? "active" : ""
-                }`}
-                onClick={() => openSection("personal")}
-              >
-                <span className="sp-kicker">OPTION 02</span>
-                <h3>Personal Distress Assessment</h3>
-                <p>
-                  Describe your current emotional situation and receive a
-                  screening-oriented support assessment.
-                </p>
-              </button>
-            </div>
-
-            {error && (
-              <div className="sp-error-banner" role="alert">
-                {error}
-              </div>
-            )}
-
-            {activeSection === "scst" && (
-              <div className="sp-form-card">
-                <h2>Incident Assessment</h2>
-                <p className="sp-form-sub">
-                  Please answer only what you are comfortable sharing.
-                </p>
-
-                <form onSubmit={submitScstAssessment} className="sp-form">
-                  <div className="sp-field">
-                    <label>
-                      Is your current situation related to an incident?
-                    </label>
-                    <div className="sp-radio-grid">
-                      {["Yes", "No"].map((option) => (
-                        <label
-                          key={option}
-                          className={`sp-radio-tile ${
-                            scstForm.relatedIncident === option ? "checked" : ""
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="relatedIncident"
-                            value={option}
-                            checked={scstForm.relatedIncident === option}
-                            onChange={handleScstChange}
-                          />
-                          <span>{option}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  {scstForm.relatedIncident === "Yes" && (
-                    <div className="sp-field">
-                      <label htmlFor="incidentType">Incident Type</label>
-                      <select
-                        id="incidentType"
-                        name="incidentType"
-                        value={scstForm.incidentType}
-                        onChange={handleScstChange}
-                      >
-                        <option value="">Select incident type</option>
-                        {incidentTypes.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="sp-field">
-                    <label>Are you currently facing any threat?</label>
-                    <div className="sp-radio-grid">
-                      {["Yes", "No"].map((option) => (
-                        <label
-                          key={option}
-                          className={`sp-radio-tile ${
-                            scstForm.facingThreat === option ? "checked" : ""
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="facingThreat"
-                            value={option}
-                            checked={scstForm.facingThreat === option}
-                            onChange={handleScstChange}
-                          />
-                          <span>{option}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="sp-field">
-                    <label>Do you currently feel unsafe?</label>
-                    <div className="sp-radio-grid">
-                      {["Yes", "No"].map((option) => (
-                        <label
-                          key={option}
-                          className={`sp-radio-tile ${
-                            scstForm.feelsUnsafe === option ? "checked" : ""
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="feelsUnsafe"
-                            value={option}
-                            checked={scstForm.feelsUnsafe === option}
-                            onChange={handleScstChange}
-                          />
-                          <span>{option}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="sp-field">
-                    <label htmlFor="scst-desc">
-                      Describe your situation (optional)
-                    </label>
-                    <textarea
-                      id="scst-desc"
-                      name="description"
-                      value={scstForm.description}
-                      onChange={handleScstChange}
-                      placeholder="Share anything you feel comfortable sharing..."
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="sp-btn-primary full"
-                    disabled={loading}
-                  >
-                    {loading ? "Analyzing..." : "Start Assessment →"}
-                  </button>
-                </form>
-              </div>
-            )}
-
-            {activeSection === "personal" && (
-              <div className="sp-form-card">
-                <h2>Personal Distress Assessment</h2>
-                <p className="sp-form-sub">
-                  Tell us about what you are currently experiencing. There is no
-                  right or wrong answer.
-                </p>
-
-                <form onSubmit={submitPersonalAssessment} className="sp-form">
-                  <div className="sp-field">
-                    <label htmlFor="personal-situation">
-                      What are you currently experiencing?
-                    </label>
-                    <textarea
-                      id="personal-situation"
-                      name="situation"
-                      value={personalForm.situation}
-                      onChange={handlePersonalChange}
-                      placeholder="For example: I have been feeling stressed, isolated, worried, or unable to focus..."
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="sp-btn-primary full"
-                    disabled={loading}
-                  >
-                    {loading ? "Analyzing..." : "Start Assessment →"}
-                  </button>
-                </form>
-              </div>
-            )}
-          </>
+        {error && (
+          <div className="vcd-error" role="alert">
+            <strong>Unable to load monitoring data:</strong> {error}
+          </div>
         )}
 
-        {result && renderResult()}
+        {!latest ? (
+          <div className="vcd-state-card">
+            <span className="vcd-pill">NO RECORDS YET</span>
+            <h2>No Case Monitoring Data</h2>
+            <p>
+              Complete an assessment first. Your assessment result will
+              generate the monitoring record displayed on this dashboard.
+            </p>
+            <button
+              className="vcd-btn-primary"
+              onClick={() => navigate("/assessment")}
+            >
+              Start Assessment →
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* ================= CASE ID BAR ================= */}
+            <section className="vcd-case-bar">
+              <div className="vcd-case-id">
+                <span>CASE REFERENCE ID</span>
+                <strong>{caseId}</strong>
+              </div>
+
+              <div className="vcd-case-meta">
+                <div>
+                  <span>Last Assessment</span>
+                  <strong>{formatDate(latest.createdAt)}</strong>
+                </div>
+
+                <div>
+                  <span>Monitoring Records</span>
+                  <strong>{assessments.length}</strong>
+                </div>
+
+                <div>
+                  <span>Safety Priority</span>
+                  <strong
+                    className={`vcd-priority ${safetyPriority.toLowerCase()}`}
+                  >
+                    {safetyPriority}
+                  </strong>
+                </div>
+              </div>
+            </section>
+
+            {/* ================= TOP OVERVIEW ================= */}
+            <section className="vcd-overview-grid">
+              {/* CURRENT DISTRESS */}
+              <div className="vcd-card">
+                <div className="vcd-card-head">
+                  <div>
+                    <span className="vcd-kicker">CURRENT STATUS</span>
+                    <h2>Current Distress</h2>
+                  </div>
+                  <span className="vcd-active-pill">
+                    <i /> Active Monitoring
+                  </span>
+                </div>
+
+                <div className="vcd-risk-main">
+                  <div className={`vcd-score-ring ${riskClass}`}>
+                    {currentScore}
+                    <small>/100</small>
+                  </div>
+
+                  <div>
+                    <span className={`vcd-risk-pill ${riskClass}`}>
+                      {riskBand} Risk
+                    </span>
+                    <h3>{riskBand} Distress Range</h3>
+                    <p>
+                      Calculated from your latest assessment score and
+                      configured monitoring thresholds.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="vcd-scale-track">
+                  <div
+                    className={`vcd-scale-fill ${riskClass}`}
+                    style={{
+                      width: `${Math.min(100, Math.max(3, currentScore))}%`,
+                    }}
+                  />
+                </div>
+
+                <div className="vcd-scale-labels">
+                  <span>Low (0–30)</span>
+                  <span>Moderate (31–60)</span>
+                  <span>High (61–85)</span>
+                  <span>Critical (86+)</span>
+                </div>
+              </div>
+
+              {/* LONGITUDINAL TREND */}
+              <div className="vcd-card">
+                <div className="vcd-card-head">
+                  <div>
+                    <span className="vcd-kicker">LONGITUDINAL TREND</span>
+                    <h2>Change Over Time</h2>
+                  </div>
+                  <span className={`vcd-trend-badge ${trend.className}`}>
+                    {trend.icon} {trend.label}
+                  </span>
+                </div>
+
+                <div className="vcd-trend-delta">
+                  {scoreChange === null
+                    ? "—"
+                    : `${scoreChange > 0 ? "+" : ""}${scoreChange}`}
+                </div>
+
+                <div className="vcd-compare-box">
+                  <div>
+                    <span>Previous Score</span>
+                    <strong>
+                      {previousScore === null ? "—" : previousScore}
+                    </strong>
+                  </div>
+                  <span className="vcd-compare-arrow">→</span>
+                  <div>
+                    <span>Current Score</span>
+                    <strong>{currentScore}</strong>
+                  </div>
+                </div>
+
+                <p className="vcd-muted-note">
+                  {previousScore === null
+                    ? "Future follow-up assessments will build a longitudinal comparison trend."
+                    : trend.label === "Worsening"
+                    ? "Score has increased compared to your previous recorded assessment."
+                    : trend.label === "Improving"
+                    ? "Score has decreased compared to your previous recorded assessment."
+                    : "Distress indicators remain relatively stable."}
+                </p>
+              </div>
+            </section>
+
+            {/* ================= INCIDENT CONTEXT ================= */}
+            <section className="vcd-section">
+              <div className="vcd-sec-head">
+                <div>
+                  <span className="vcd-kicker">DOMAIN CONTEXT</span>
+                  <h2>Incident Context</h2>
+                </div>
+                <span className="vcd-tag-subtle">Assessment Record</span>
+              </div>
+
+              <div className="vcd-context-card">
+                <div className="vcd-context-top">
+                  <div className="vcd-context-cell">
+                    <span>Incident Type</span>
+                    <strong>{getIncidentLabel(incidentType)}</strong>
+                  </div>
+
+                  <div className="vcd-context-cell">
+                    <span>Threat Reported</span>
+                    <strong>
+                      {facingThreat
+                        ? facingThreat === "yes"
+                          ? "Yes"
+                          : "No"
+                        : "Not recorded"}
+                    </strong>
+                  </div>
+
+                  <div className="vcd-context-cell">
+                    <span>Feels Unsafe</span>
+                    <strong>
+                      {feelsUnsafe
+                        ? feelsUnsafe === "yes"
+                          ? "Yes"
+                          : "No"
+                        : "Not recorded"}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="vcd-context-summary">
+                  <span>Situation Summary</span>
+                  <p>{visibleDescription}</p>
+                  {isLongDescription && (
+                    <button
+                      type="button"
+                      className="vcd-seemore-link"
+                      onClick={() => setShowFullSummary((prev) => !prev)}
+                    >
+                      {showFullSummary ? "Show less −" : "See more +"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* ================= EARLY WARNING PREDICTION ================= */}
+            <section className="vcd-section">
+              <div className="vcd-sec-head">
+                <div>
+                  <span className="vcd-kicker">EARLY WARNING</span>
+                  <h2>Distress Escalation Prediction</h2>
+                </div>
+                <button
+                  className="vcd-text-action"
+                  onClick={() => navigate("/distress-prediction")}
+                >
+                  View Detailed Analysis →
+                </button>
+              </div>
+
+              <div
+                className={`vcd-prediction-card ${getRiskClass(
+                  prediction.level
+                )}`}
+              >
+                <div className="vcd-prediction-copy">
+                  <span className="vcd-kicker">PREDICTION SIGNAL</span>
+                  <h3>{prediction.title}</h3>
+                  <p>{prediction.text}</p>
+                </div>
+
+                <div className="vcd-prediction-pill">
+                  <span>Signal Level</span>
+                  <strong>{prediction.level}</strong>
+                </div>
+              </div>
+
+              <p className="vcd-disclaimer-strip">
+                Note: This early-warning signal is generated from assessment
+                trends and is not a clinical diagnosis. Human review remains
+                essential.
+              </p>
+            </section>
+
+            {/* ================= HUMAN REVIEW WORKFLOW ================= */}
+            <section className="vcd-section">
+              <div className="vcd-sec-head">
+                <div>
+                  <span className="vcd-kicker">
+                    HUMAN-IN-THE-LOOP WORKFLOW
+                  </span>
+                  <h2>Human Review &amp; Support Pathway</h2>
+                </div>
+                <span
+                  className={`vcd-status-pill ${
+                    reviewRequired ? "alert" : "ok"
+                  }`}
+                >
+                  {reviewRequired ? "Review Required" : "Routine Monitoring"}
+                </span>
+              </div>
+
+              <div className="vcd-workflow-list">
+                {/* STEP 01 */}
+                <div className="vcd-wf-row">
+                  <div className="vcd-wf-num">01</div>
+                  <div className="vcd-wf-body">
+                    <div className="vcd-wf-top">
+                      <div>
+                        <span className="vcd-kicker">HUMAN REVIEW</span>
+                        <h3>Review Status</h3>
+                      </div>
+                      <span
+                        className={`vcd-wf-badge ${
+                          reviewRequired ? "pending" : "neutral"
+                        }`}
+                      >
+                        {reviewStatus}
+                      </span>
+                    </div>
+
+                    <p>
+                      {reviewRequired
+                        ? "This assessment generated a signal that warrants review by a qualified human professional or authorized support team."
+                        : "No immediate human review is required based on current monitoring records."}
+                    </p>
+
+                    <div className="vcd-wf-meta">
+                      <span>
+                        Review Required:{" "}
+                        <strong>{reviewRequired ? "Yes" : "No"}</strong>
+                      </span>
+                      <span>
+                        Alert Status: <strong>{alertStatus}</strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* STEP 02 */}
+                <div className="vcd-wf-row">
+                  <div className="vcd-wf-num">02</div>
+                  <div className="vcd-wf-body">
+                    <div className="vcd-wf-top">
+                      <div>
+                        <span className="vcd-kicker">
+                          SUPPORT RECOMMENDATION
+                        </span>
+                        <h3>Recommended Next Step</h3>
+                      </div>
+                      <span className="vcd-wf-badge info">{supportStatus}</span>
+                    </div>
+
+                    <div className="vcd-rec-box">
+                      <p>{supportRecommendation}</p>
+                      <small>
+                        Recommended Support Path: <strong>{supportPath}</strong>
+                      </small>
+                    </div>
+                  </div>
+                </div>
+
+                {/* STEP 03 */}
+                <div className="vcd-wf-row last">
+                  <div className="vcd-wf-num">03</div>
+                  <div className="vcd-wf-body">
+                    <div className="vcd-wf-top">
+                      <div>
+                        <span className="vcd-kicker">FOLLOW-UP</span>
+                        <h3>Follow-up Assessment</h3>
+                      </div>
+                      <span
+                        className={`vcd-wf-badge ${
+                          followUpRequired ? "warn" : "neutral"
+                        }`}
+                      >
+                        {followUpStatus}
+                      </span>
+                    </div>
+
+                    <p>
+                      {followUpRequired
+                        ? "A follow-up assessment is recommended so current indicators can be compared against earlier records."
+                        : "No immediate follow-up required. Continue periodic check-ins."}
+                    </p>
+
+                    <div className="vcd-wf-actions">
+                      {followUpRequired && (
+                        <button
+                          className="vcd-btn-primary"
+                          onClick={() => navigate("/assessment")}
+                        >
+                          Start Follow-up →
+                        </button>
+                      )}
+                      <button
+                        className="vcd-btn-secondary"
+                        onClick={() => navigate("/progress")}
+                      >
+                        View History
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {latestAlert && (
+                <div className="vcd-alert-link-card">
+                  <div>
+                    <span className="vcd-kicker">
+                      ASSESSMENT → ALERT CONNECTION
+                    </span>
+                    <h3>Monitoring alert linked to current assessment</h3>
+                    <p>
+                      This alert carries the human-review, support, and
+                      follow-up recommendations generated from your latest
+                      assessment.
+                    </p>
+                  </div>
+                  <div className="vcd-alert-ids">
+                    <span>
+                      Alert ID: <strong>{latestAlert.id}</strong>
+                    </span>
+                    <span>
+                      Assessment ID:{" "}
+                      <strong>
+                        {latestAlert.assessmentId || latest.id}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* ================= SAFETY & INTERVENTION ================= */}
+            <section className="vcd-two-col">
+              {/* SAFETY STATUS */}
+              <div className="vcd-card">
+                <div className="vcd-card-head">
+                  <div>
+                    <span className="vcd-kicker">SAFETY REVIEW</span>
+                    <h2>Safety Status</h2>
+                  </div>
+                  <span
+                    className={`vcd-priority-tag ${safetyPriority.toLowerCase()}`}
+                  >
+                    {safetyPriority} Priority
+                  </span>
+                </div>
+
+                {safetyFlag ? (
+                  <div className="vcd-callout danger">
+                    <strong>Safety indicator detected</strong>
+                    <p>
+                      Threat or unsafe conditions were reported. Please review
+                      protection and emergency support resources below.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="vcd-callout safe">
+                    <strong>No immediate safety flag recorded</strong>
+                    <p>
+                      Continue periodic monitoring and update your check-in if
+                      your situation changes.
+                    </p>
+                  </div>
+                )}
+
+                <div className="vcd-card-btns">
+                  {(safetyFlag ||
+                    riskBand === "High" ||
+                    riskBand === "Critical") && (
+                    <button
+                      className="vcd-btn-secondary"
+                      onClick={() => navigate("/protection-support")}
+                    >
+                      Protection Support →
+                    </button>
+                  )}
+
+                  {riskBand === "Critical" && (
+                    <button
+                      className="vcd-btn-danger"
+                      onClick={() => navigate("/emergency-support")}
+                    >
+                      Emergency Support →
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* INTERVENTION STATUS */}
+              <div className="vcd-card">
+                <div className="vcd-card-head">
+                  <div>
+                    <span className="vcd-kicker">SUPPORT PATHWAY</span>
+                    <h2>Intervention Status</h2>
+                  </div>
+                </div>
+
+                <div className="vcd-intervention-banner">
+                  <strong>{interventionStatus}</strong>
+                  <p>
+                    Support recommendations are reviewed alongside qualified
+                    professionals.
+                  </p>
+                </div>
+
+                <div className="vcd-card-btns">
+                  <button
+                    className="vcd-btn-primary"
+                    onClick={() => navigate("/psychologists")}
+                  >
+                    Talk to Psychologist →
+                  </button>
+                  <button
+                    className="vcd-btn-secondary"
+                    onClick={() => navigate("/livechat")}
+                  >
+                    Open Swastprova AI
+                  </button>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </div>
 
-      <style>{`
-        .sp-assess-page {
-          min-height: calc(100vh - 70px);
-          background-color: #faf9f6;
-          color: #1c2523;
-          padding: 44px 20px 76px;
-        }
-
-        .sp-assess-container {
-          max-width: 980px;
-          margin: 0 auto;
-        }
-
-        /* BUTTONS */
-        .sp-btn-primary {
-          padding: 13px 22px;
-          border-radius: 10px;
-          border: 1.5px solid #183f39;
-          background-color: #183f39;
-          color: #ffffff;
-          font-size: 0.94rem;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .sp-btn-primary:hover:not(:disabled) {
-          background-color: #24574f;
-        }
-
-        .sp-btn-primary:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .sp-btn-secondary {
-          padding: 12px 18px;
-          border-radius: 10px;
-          border: 1px solid #cbd5cf;
-          background-color: #ffffff;
-          color: #183f39;
-          font-size: 0.9rem;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .sp-btn-secondary:hover {
-          border-color: #183f39;
-          background-color: #f4f7f5;
-        }
-
-        .sp-btn-danger {
-          padding: 12px 18px;
-          border-radius: 10px;
-          border: none;
-          background-color: #b91c1c;
-          color: #ffffff;
-          font-size: 0.9rem;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .full {
-          width: 100%;
-        }
-
-        /* HERO */
-        .sp-assess-hero {
-          text-align: center;
-          margin-bottom: 34px;
-        }
-
-        .sp-pill,
-        .sp-kicker {
-          display: inline-block;
-          font-size: 0.74rem;
-          font-weight: 700;
-          letter-spacing: 0.08em;
-          color: #183f39;
-          text-transform: uppercase;
-        }
-
-        .sp-pill {
-          padding: 5px 14px;
-          border-radius: 999px;
-          background-color: #e6efe9;
-          margin-bottom: 12px;
-        }
-
-        .sp-assess-hero h1 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: clamp(2rem, 4.2vw, 2.9rem);
-          line-height: 1.15;
-          margin-bottom: 12px;
-        }
-
-        .sp-assess-hero p {
-          max-width: 660px;
-          margin: 0 auto;
-          font-size: 1rem;
-          line-height: 1.65;
-          color: #4e5d59;
-        }
-
-        /* SELECTOR GRID */
-        .sp-selector-grid {
-          display: grid;
-          grid-template-columns: repeat(2, 1fr);
-          gap: 18px;
-          margin-bottom: 24px;
-        }
-
-        .sp-selector-card {
-          background-color: #ffffff;
-          border: 1.5px solid #e3e0d8;
-          border-radius: 16px;
-          padding: 24px 26px;
-          text-align: left;
-          cursor: pointer;
-          transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .sp-selector-card:hover,
-        .sp-selector-card.active {
-          border-color: #183f39;
-          box-shadow: 0 10px 26px rgba(24, 63, 57, 0.07);
-        }
-
-        .sp-selector-card h3 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.3rem;
-          color: #1c2523;
-          margin: 6px 0 8px;
-        }
-
-        .sp-selector-card p {
-          font-size: 0.92rem;
-          line-height: 1.6;
-          color: #4e5d59;
-        }
-
-        /* FORM CARD */
-        .sp-form-card {
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
-          border-radius: 18px;
-          padding: 30px 32px;
-        }
-
-        .sp-form-card h2 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.55rem;
-          margin-bottom: 6px;
-        }
-
-        .sp-form-sub {
-          font-size: 0.92rem;
-          color: #5c6e69;
-          margin-bottom: 24px;
-        }
-
-        .sp-form {
-          display: flex;
-          flex-direction: column;
-          gap: 20px;
-        }
-
-        .sp-field {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .sp-field > label {
-          font-size: 0.9rem;
-          font-weight: 600;
-          color: #1c2523;
-        }
-
-        .sp-field select,
-        .sp-field textarea {
-          width: 100%;
-          padding: 12px 14px;
-          border-radius: 10px;
-          border: 1px solid #cbd5cf;
-          background-color: #faf9f6;
-          font-size: 0.95rem;
-          color: #1c2523;
-          outline: none;
-          font-family: inherit;
-        }
-
-        .sp-field select:focus,
-        .sp-field textarea:focus {
-          border-color: #183f39;
-          background-color: #ffffff;
-          box-shadow: 0 0 0 3px rgba(24, 63, 57, 0.08);
-        }
-
-        .sp-field textarea {
-          min-height: 130px;
-          resize: vertical;
-        }
-
-        .sp-radio-grid {
-          display: grid;
-          grid-template-columns: repeat(2, 1fr);
-          gap: 12px;
-        }
-
-        .sp-radio-tile {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 13px 16px;
-          border-radius: 10px;
-          border: 1px solid #cbd5cf;
-          background-color: #faf9f6;
-          cursor: pointer;
-          font-size: 0.94rem;
-          font-weight: 500;
-        }
-
-        .sp-radio-tile.checked {
-          border-color: #183f39;
-          background-color: #e6efe9;
-          color: #183f39;
-          font-weight: 600;
-        }
-
-        .sp-radio-tile input {
-          accent-color: #183f39;
-        }
-
-        .sp-error-banner {
-          padding: 13px 16px;
-          border-radius: 10px;
-          background-color: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #b91c1c;
-          font-size: 0.9rem;
-          margin-bottom: 20px;
-        }
-
-        /* RESULT SECTION */
-        .sp-result-wrap {
-          display: flex;
-          flex-direction: column;
-          gap: 18px;
-        }
-
-        .sp-result-head {
-          text-align: center;
-          margin-bottom: 8px;
-        }
-
-        .sp-result-head h2 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.85rem;
-          margin: 6px 0;
-        }
-
-        .sp-result-head p {
-          font-size: 0.94rem;
-          color: #5c6e69;
-        }
-
-        .sp-urgent-callout {
-          padding: 20px 24px;
-          border-radius: 14px;
-          background-color: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #991b1b;
-        }
-
-        .sp-urgent-callout strong {
-          display: block;
-          font-size: 1.05rem;
-          margin-bottom: 6px;
-        }
-
-        .sp-urgent-callout p {
-          font-size: 0.92rem;
-          line-height: 1.6;
-          margin-bottom: 14px;
-        }
-
-        .sp-score-banner {
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
-          border-radius: 16px;
-          padding: 24px 28px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .sp-score-banner span {
-          display: block;
-          font-size: 0.85rem;
-          color: #5c6e69;
-          margin-bottom: 4px;
-        }
-
-        .sp-score-banner strong {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 2.5rem;
-          color: #1c2523;
-        }
-
-        .sp-score-banner strong small {
-          font-family: "Inter", sans-serif;
-          font-size: 1rem;
-          color: #5c6e69;
-        }
-
-        .sp-risk-pill {
-          padding: 6px 14px;
-          border-radius: 999px;
-          font-size: 0.84rem;
-          font-weight: 700;
-        }
-
-        .sp-risk-pill.low {
-          background-color: #e6efe9;
-          color: #183f39;
-        }
-        .sp-risk-pill.moderate {
-          background-color: #fef3c7;
-          color: #92400e;
-        }
-        .sp-risk-pill.high {
-          background-color: #ffedd5;
-          color: #9a3412;
-        }
-        .sp-risk-pill.critical {
-          background-color: #fee2e2;
-          color: #991b1b;
-        }
-        .sp-risk-pill.unknown {
-          background-color: #f3f1ec;
-          color: #4e5d59;
-        }
-
-        .sp-card {
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
-          border-radius: 16px;
-          padding: 24px 26px;
-        }
-
-        .sp-card.alert-high {
-          border-color: #fed7aa;
-        }
-
-        .sp-card.alert-critical {
-          border-color: #fca5a5;
-        }
-
-        .sp-card-head {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 14px;
-          margin-bottom: 16px;
-        }
-
-        .sp-card h3 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.3rem;
-          margin: 4px 0 6px;
-        }
-
-        .sp-sub {
-          font-size: 0.92rem;
-          line-height: 1.6;
-          color: #4e5d59;
-        }
-
-        .sp-alert-banner {
-          padding: 14px 16px;
-          border-radius: 12px;
-          margin-bottom: 16px;
-        }
-
-        .sp-alert-banner.warning {
-          background-color: #fff7ed;
-          border: 1px solid #fed7aa;
-          color: #9a3412;
-        }
-
-        .sp-alert-banner.critical {
-          background-color: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #991b1b;
-        }
-
-        .sp-alert-banner strong {
-          display: block;
-          margin-bottom: 4px;
-        }
-
-        .sp-alert-banner p {
-          font-size: 0.9rem;
-          line-height: 1.55;
-        }
-
-        .sp-alert-banner small {
-          display: block;
-          margin-top: 6px;
-          font-size: 0.84rem;
-        }
-
-        .sp-mon-scores {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 12px;
-          margin-bottom: 16px;
-        }
-
-        .sp-mon-box {
-          padding: 15px;
-          border-radius: 12px;
-          background-color: #faf9f6;
-          border: 1px solid #eae7df;
-          text-align: center;
-        }
-
-        .sp-mon-box span {
-          display: block;
-          font-size: 0.78rem;
-          color: #5c6e69;
-          margin-bottom: 4px;
-        }
-
-        .sp-mon-box strong {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.35rem;
-        }
-
-        .sp-mon-details {
-          display: grid;
-          grid-template-columns: repeat(2, 1fr);
-          gap: 14px;
-          margin-bottom: 18px;
-        }
-
-        .sp-detail-tile {
-          padding: 16px;
-          border-radius: 12px;
-          border: 1px solid #eae7df;
-          background-color: #ffffff;
-        }
-
-        .sp-detail-tile > span:first-child {
-          display: block;
-          font-size: 0.78rem;
-          font-weight: 700;
-          color: #5c6e69;
-          margin-bottom: 6px;
-        }
-
-        .sp-detail-tile p {
-          font-size: 0.88rem;
-          line-height: 1.55;
-          color: #4e5d59;
-          margin-top: 8px;
-        }
-
-        .sp-trend-pill {
-          display: inline-block;
-          padding: 4px 10px;
-          border-radius: 999px;
-          font-size: 0.8rem;
-          font-weight: 700;
-        }
-
-        .sp-trend-pill.worsening {
-          background-color: #fee2e2;
-          color: #991b1b;
-        }
-        .sp-trend-pill.improving {
-          background-color: #e6efe9;
-          color: #183f39;
-        }
-        .sp-trend-pill.stable,
-        .sp-trend-pill.baseline {
-          background-color: #f3f1ec;
-          color: #4e5d59;
-        }
-
-        /* WORKFLOW */
-        .sp-workflow-box {
-          padding: 18px 20px;
-          border-radius: 14px;
-          background-color: #faf9f6;
-          border: 1px solid #eae7df;
-          margin-bottom: 16px;
-        }
-
-        .sp-workflow-box h4 {
-          font-family: "Fraunces", Georgia, serif;
-          font-size: 1.15rem;
-          margin-top: 3px;
-        }
-
-        .sp-wf-pill {
-          padding: 4px 11px;
-          border-radius: 999px;
-          font-size: 0.78rem;
-          font-weight: 700;
-        }
-
-        .sp-wf-pill.pending {
-          background-color: #fef3c7;
-          color: #92400e;
-        }
-        .sp-wf-pill.normal {
-          background-color: #e6efe9;
-          color: #183f39;
-        }
-
-        .sp-wf-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 10px;
-          margin-bottom: 14px;
-        }
-
-        .sp-wf-cell {
-          padding: 12px;
-          border-radius: 10px;
-          background-color: #ffffff;
-          border: 1px solid #eae7df;
-        }
-
-        .sp-wf-cell span {
-          display: block;
-          font-size: 0.74rem;
-          color: #5c6e69;
-          margin-bottom: 4px;
-        }
-
-        .sp-wf-cell strong {
-          font-size: 0.88rem;
-        }
-
-        .sp-wf-rec {
-          padding: 12px 14px;
-          border-radius: 10px;
-          background-color: #ffffff;
-          border: 1px solid #eae7df;
-          margin-bottom: 10px;
-        }
-
-        .sp-wf-rec span {
-          display: block;
-          font-size: 0.74rem;
-          font-weight: 700;
-          color: #5c6e69;
-          margin-bottom: 4px;
-        }
-
-        .sp-wf-rec p {
-          font-size: 0.9rem;
-          line-height: 1.55;
-        }
-
-        .sp-wf-rec strong {
-          display: block;
-          font-size: 0.94rem;
-          color: #183f39;
-        }
-
-        .sp-wf-rec small {
-          font-size: 0.82rem;
-          color: #5c6e69;
-        }
-
-        .sp-wf-note {
-          font-size: 0.82rem;
-          line-height: 1.55;
-          color: #4e5d59;
-          margin-top: 10px;
-        }
-
-        .sp-alert-ref {
-          margin-top: 8px;
-          font-size: 0.84rem;
-          font-weight: 600;
-          color: #183f39;
-        }
-
-        .sp-fb-status {
-          padding: 11px 14px;
-          border-radius: 10px;
-          font-size: 0.86rem;
-          margin-bottom: 12px;
-        }
-
-        .sp-fb-status.ok {
-          background-color: #e6efe9;
-          color: #183f39;
-          font-weight: 600;
-        }
-
-        .sp-fb-status.neutral {
-          background-color: #f3f1ec;
-          color: #4e5d59;
-        }
-
-        .sp-micro-note {
-          font-size: 0.82rem;
-          line-height: 1.55;
-          color: #5c6e69;
-        }
-
-        .sp-btn-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          margin-top: 16px;
-        }
-
-        .sp-followup-banner {
-          margin-top: 14px;
-          padding: 10px 12px;
-          border-radius: 9px;
-          background-color: #e6efe9;
-          color: #183f39;
-          font-size: 0.85rem;
-          font-weight: 600;
-        }
-
-        .sp-body-copy {
-          font-size: 0.95rem;
-          line-height: 1.7;
-          color: #364542;
-        }
-
-        .sp-bullet-list {
-          padding-left: 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-          font-size: 0.94rem;
-          line-height: 1.6;
-          color: #1c2523;
-        }
-
-        .sp-bullet-list.muted {
-          color: #4e5d59;
-        }
-
-        .sp-disclaimer {
-          padding: 15px 18px;
-          border-radius: 12px;
-          background-color: #f3f1ec;
-          border: 1px solid #e3e0d8;
-          font-size: 0.84rem;
-          line-height: 1.6;
-          color: #4e5d59;
-        }
-
-        @media (max-width: 760px) {
-          .sp-selector-grid,
-          .sp-radio-grid,
-          .sp-mon-scores,
-          .sp-mon-details {
-            grid-template-columns: 1fr;
-          }
-
-          .sp-wf-grid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-
-          .sp-score-banner,
-          .sp-card-head {
-            flex-direction: column;
-            align-items: flex-start;
-          }
-
-          .sp-form-card,
-          .sp-card {
-            padding: 20px 18px;
-          }
-        }
-      `}</style>
+      <DashboardStyles />
     </div>
+  );
+}
+
+function DashboardStyles() {
+  return (
+    <style>{`
+      .vcd-page {
+        min-height: calc(100vh - 70px);
+        background-color: #faf9f6;
+        color: #1c2523;
+        padding: 40px 20px 76px;
+      }
+
+      .vcd-container {
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+
+      .vcd-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 20px;
+        margin-bottom: 28px;
+      }
+
+      .vcd-eyebrow,
+      .vcd-kicker {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #183f39;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+
+      .vcd-header h1 {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: clamp(1.9rem, 3.8vw, 2.65rem);
+        margin-bottom: 8px;
+      }
+
+      .vcd-header p {
+        max-width: 640px;
+        font-size: 0.96rem;
+        line-height: 1.65;
+        color: #4e5d59;
+      }
+
+      .vcd-header-actions,
+      .vcd-card-btns,
+      .vcd-wf-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .vcd-btn-primary,
+      .vcd-btn-secondary,
+      .vcd-btn-danger {
+        padding: 11px 18px;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .vcd-btn-primary {
+        border: 1.5px solid #183f39;
+        background-color: #183f39;
+        color: #ffffff;
+      }
+
+      .vcd-btn-secondary {
+        border: 1px solid #cbd5cf;
+        background-color: #ffffff;
+        color: #183f39;
+      }
+
+      .vcd-btn-danger {
+        border: none;
+        background-color: #b91c1c;
+        color: #ffffff;
+      }
+
+      .vcd-state-card {
+        max-width: 560px;
+        margin: 60px auto;
+        background: #ffffff;
+        border: 1px solid #e3e0d8;
+        border-radius: 16px;
+        padding: 40px 28px;
+        text-align: center;
+      }
+
+      .vcd-state-card h1,
+      .vcd-state-card h2 {
+        font-family: "Fraunces", Georgia, serif;
+        margin: 12px 0 8px;
+      }
+
+      .vcd-state-card p {
+        color: #5c6e69;
+        font-size: 0.94rem;
+        margin-bottom: 20px;
+      }
+
+      .vcd-pill {
+        display: inline-block;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: #e6efe9;
+        color: #183f39;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .vcd-spinner {
+        width: 34px;
+        height: 34px;
+        margin: 0 auto 14px;
+        border: 3px solid #e6efe9;
+        border-top-color: #183f39;
+        border-radius: 50%;
+        animation: vcdSpin 0.8s linear infinite;
+      }
+
+      @keyframes vcdSpin {
+        to { transform: rotate(360deg); }
+      }
+
+      .vcd-error {
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #b91c1c;
+        margin-bottom: 20px;
+        font-size: 0.92rem;
+      }
+
+      .vcd-case-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 20px;
+        padding: 20px 24px;
+        background: #183f39;
+        color: #ffffff;
+        border-radius: 16px;
+        margin-bottom: 24px;
+      }
+
+      .vcd-case-id span,
+      .vcd-case-meta span {
+        display: block;
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        opacity: 0.8;
+        margin-bottom: 3px;
+      }
+
+      .vcd-case-id strong {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 1.45rem;
+      }
+
+      .vcd-case-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+      }
+
+      .vcd-priority.immediate { color: #fca5a5; }
+      .vcd-priority.priority { color: #fdba74; }
+      .vcd-priority.monitor { color: #fde68a; }
+      .vcd-priority.routine { color: #86efac; }
+
+      .vcd-overview-grid,
+      .vcd-two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 28px;
+      }
+
+      .vcd-card {
+        background: #ffffff;
+        border: 1px solid #e3e0d8;
+        border-radius: 16px;
+        padding: 24px;
+      }
+
+      .vcd-card-head,
+      .vcd-sec-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .vcd-card-head h2,
+      .vcd-sec-head h2 {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 1.35rem;
+      }
+
+      .vcd-active-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: #e6efe9;
+        color: #183f39;
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+
+      .vcd-active-pill i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #15803d;
+      }
+
+      .vcd-risk-main {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 18px;
+      }
+
+      .vcd-score-ring {
+        width: 84px;
+        height: 84px;
+        min-width: 84px;
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 1.75rem;
+        font-weight: 700;
+        border: 5px solid #e6efe9;
+        color: #183f39;
+      }
+
+      .vcd-score-ring small {
+        font-size: 0.72rem;
+        opacity: 0.7;
+      }
+
+      .vcd-score-ring.moderate { border-color: #fde68a; color: #92400e; }
+      .vcd-score-ring.high { border-color: #fdba74; color: #9a3412; }
+      .vcd-score-ring.critical { border-color: #fca5a5; color: #991b1b; }
+
+      .vcd-risk-pill {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        margin-bottom: 6px;
+        background: #e6efe9;
+        color: #183f39;
+      }
+
+      .vcd-risk-pill.moderate { background: #fef3c7; color: #92400e; }
+      .vcd-risk-pill.high { background: #ffedd5; color: #9a3412; }
+      .vcd-risk-pill.critical { background: #fee2e2; color: #991b1b; }
+
+      .vcd-scale-track {
+        height: 8px;
+        border-radius: 999px;
+        background: #eeece6;
+        overflow: hidden;
+        margin-bottom: 8px;
+      }
+
+      .vcd-scale-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: #183f39;
+      }
+
+      .vcd-scale-fill.moderate { background: #d97706; }
+      .vcd-scale-fill.high { background: #ea580c; }
+      .vcd-scale-fill.critical { background: #b91c1c; }
+
+      .vcd-scale-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.74rem;
+        color: #5c6e69;
+      }
+
+      .vcd-trend-badge {
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        background: #f3f1ec;
+        color: #4e5d59;
+      }
+
+      .vcd-trend-badge.up { background: #fee2e2; color: #991b1b; }
+      .vcd-trend-badge.down { background: #e6efe9; color: #183f39; }
+
+      .vcd-trend-delta {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 2.3rem;
+        font-weight: 700;
+        color: #183f39;
+        margin-bottom: 12px;
+      }
+
+      .vcd-compare-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: #faf9f6;
+        border: 1px solid #eae7df;
+        margin-bottom: 12px;
+      }
+
+      .vcd-compare-box span {
+        display: block;
+        font-size: 0.74rem;
+        color: #5c6e69;
+      }
+
+      .vcd-muted-note {
+        font-size: 0.88rem;
+        color: #5c6e69;
+        line-height: 1.55;
+      }
+
+      .vcd-section {
+        margin-bottom: 28px;
+      }
+
+      .vcd-tag-subtle {
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: #f3f1ec;
+        color: #5c6e69;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+
+      .vcd-context-card {
+        background: #ffffff;
+        border: 1px solid #e3e0d8;
+        border-radius: 16px;
+        padding: 22px 24px;
+      }
+
+      .vcd-context-top {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      .vcd-context-cell,
+      .vcd-context-summary {
+        background: #faf9f6;
+        border: 1px solid #eae7df;
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+
+      .vcd-context-cell span,
+      .vcd-context-summary span {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #5c6e69;
+        margin-bottom: 4px;
+      }
+
+      .vcd-seemore-link,
+      .vcd-text-action {
+        background: transparent;
+        border: none;
+        color: #183f39;
+        font-weight: 700;
+        font-size: 0.86rem;
+        cursor: pointer;
+        padding: 4px 0;
+      }
+
+      .vcd-prediction-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 20px;
+        padding: 22px 24px;
+        border-radius: 16px;
+        background: #e6efe9;
+        border: 1px solid #c3d9ce;
+        margin-bottom: 10px;
+      }
+
+      .vcd-prediction-card.high { background: #fff7ed; border-color: #fed7aa; }
+      .vcd-prediction-card.critical { background: #fef2f2; border-color: #fecaca; }
+
+      .vcd-prediction-pill {
+        padding: 10px 18px;
+        border-radius: 12px;
+        background: #ffffff;
+        text-align: center;
+        min-width: 120px;
+      }
+
+      .vcd-prediction-pill span {
+        display: block;
+        font-size: 0.72rem;
+        color: #5c6e69;
+      }
+
+      .vcd-disclaimer-strip {
+        font-size: 0.82rem;
+        color: #5c6e69;
+      }
+
+      .vcd-status-pill {
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+
+      .vcd-status-pill.alert { background: #fee2e2; color: #991b1b; }
+      .vcd-status-pill.ok { background: #e6efe9; color: #183f39; }
+
+      .vcd-workflow-list {
+        background: #ffffff;
+        border: 1px solid #e3e0d8;
+        border-radius: 16px;
+        overflow: hidden;
+      }
+
+      .vcd-wf-row {
+        display: flex;
+        gap: 18px;
+        padding: 22px 24px;
+        border-bottom: 1px solid #eae7df;
+      }
+
+      .vcd-wf-row.last { border-bottom: none; }
+
+      .vcd-wf-num {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        border-radius: 10px;
+        background: #e6efe9;
+        color: #183f39;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .vcd-wf-body { flex: 1; }
+
+      .vcd-wf-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+
+      .vcd-wf-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        background: #f3f1ec;
+        color: #4e5d59;
+      }
+
+      .vcd-wf-badge.pending,
+      .vcd-wf-badge.warn { background: #fef3c7; color: #92400e; }
+      .vcd-wf-badge.info { background: #e6efe9; color: #183f39; }
+
+      .vcd-wf-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        margin-top: 10px;
+        font-size: 0.86rem;
+        color: #4e5d59;
+      }
+
+      .vcd-rec-box {
+        background: #faf9f6;
+        border: 1px solid #eae7df;
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+
+      .vcd-rec-box small {
+        display: block;
+        margin-top: 6px;
+        color: #5c6e69;
+      }
+
+      .vcd-alert-link-card {
+        margin-top: 16px;
+        padding: 18px 22px;
+        border-radius: 14px;
+        background: #fffdf7;
+        border: 1px solid #ead7a7;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+
+      .vcd-alert-ids span {
+        display: block;
+        font-size: 0.82rem;
+        color: #4e5d59;
+        margin-bottom: 4px;
+      }
+
+      .vcd-callout {
+        padding: 14px 16px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+      }
+
+      .vcd-callout.danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+      .vcd-callout.safe { background: #e6efe9; border: 1px solid #c3d9ce; color: #183f39; }
+
+      .vcd-intervention-banner {
+        padding: 16px;
+        border-radius: 12px;
+        background: #faf9f6;
+        border: 1px solid #eae7df;
+        margin-bottom: 16px;
+      }
+
+      .vcd-priority-tag {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        background: #e6efe9;
+        color: #183f39;
+      }
+
+      .vcd-priority-tag.immediate { background: #fee2e2; color: #991b1b; }
+      .vcd-priority-tag.priority { background: #ffedd5; color: #9a3412; }
+
+      @media (max-width: 820px) {
+        .vcd-overview-grid,
+        .vcd-two-col,
+        .vcd-context-top {
+          grid-template-columns: 1fr;
+        }
+      }
+    `}</style>
   );
 }

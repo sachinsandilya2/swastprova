@@ -72,7 +72,7 @@ const CONTENT = {
         btnText: "Seek Legal Support",
         route: "/contact",
         eligibility:
-          "Women, children, members of SC/ST communities, victims of trafficking/abuse, and individuals below prescribed income limits are entitled to 100% free legal aid.",
+          "Women, children, members of SC/ST communities, victims of trafficking/abuse, and individuals below prescribed income limits are entitled to free legal aid.",
         rights:
           "Article 39A of the Constitution and the Legal Services Authorities Act guarantee free legal representation, court fee waivers, and the right to a Zero FIR at any police station regardless of jurisdiction.",
         steps: [
@@ -117,7 +117,7 @@ const CONTENT = {
           "Emotional trauma after an incident is a normal human response, not a weakness. Confidential counselling helps rebuild safety and emotional stability.",
         steps: [
           "Take a private Swastprova Stress & Trauma Assessment to track your emotional load.",
-          "Talk with Life Compass AI late at night when anxiety or overthinking spikes.",
+          "Talk with Swastprova AI late at night when anxiety or overthinking spikes.",
           "Book a confidential session with a verified Swastprova psychologist.",
           "Call Tele-MANAS (14416) anytime for free 24/7 government mental health support.",
         ],
@@ -223,7 +223,7 @@ const CONTENT = {
         btnText: "कानूनी सहायता लें",
         route: "/contact",
         eligibility:
-          "महिलाएं, बच्चे, अनुसूचित जाति/जनजाति (SC/ST) समुदाय के सदस्य, हिंसा पीड़ित और निर्धारित आय सीमा से नीचे के नागरिक 100% निःशुल्क कानूनी सहायता के पात्र हैं।",
+          "महिलाएं, बच्चे, अनुसूचित जाति/जनजाति (SC/ST) समुदाय के सदस्य, हिंसा पीड़ित और निर्धारित आय सीमा से नीचे के नागरिक निःशुल्क कानूनी सहायता के पात्र हैं।",
         rights:
           "संविधान के अनुच्छेद 39A के तहत निःशुल्क वकील, कोर्ट फीस में छूट और किसी भी पुलिस थाने में 'Zero FIR' दर्ज कराने का कानूनी अधिकार प्राप्त है।",
         steps: [
@@ -268,7 +268,7 @@ const CONTENT = {
           "किसी अप्रिय घटना के बाद मानसिक तनाव महसूस होना स्वाभाविक है, कमज़ोरी नहीं। गोपनीय काउंसलिंग आपको फिर से आत्मविश्वास और शांति पाने में मदद करती है।",
         steps: [
           "अपनी मानसिक स्थिति समझने के लिए Swastprova पर निजी Stress & Trauma Assessment लें।",
-          "रात में ज़्यादा घबराहट या ओवरथिंकिंग होने पर Life Compass AI से बात करें।",
+          "रात में ज़्यादा घबराहट या ओवरथिंकिंग होने पर Swastprova AI से बात करें।",
           "Swastprova के प्रमाणित साइकोलॉजिस्ट के साथ गोपनीय सेशन बुक करें।",
           "24/7 निःशुल्क सरकारी मानसिक स्वास्थ्य सहायता के लिए Tele-MANAS (14416) पर कॉल करें।",
         ],
@@ -803,65 +803,69 @@ export default function ProtectionSupport() {
         .sp-pw-steps li {
           font-size: 0.92rem;
           line-height: 1.6;
-          color: #1c2523;
+          color: #364542;
         }
 
-        /* SC/ST & PRIVACY CARDS */
+        /* SC/ST CARD */
         .sp-scst-card {
-          background-color: #ffffff;
-          border: 1px solid #e3e0d8;
+          background-color: #fffdf7;
+          border: 1px solid #ead7a7;
           border-radius: 16px;
-          padding: 28px 30px;
-          margin-bottom: 20px;
+          padding: 26px 28px;
+          margin-bottom: 24px;
         }
 
         .sp-scst-card h2 {
           font-family: "Fraunces", Georgia, serif;
-          font-size: 1.4rem;
+          font-size: 1.35rem;
+          color: #1c2523;
           margin-bottom: 10px;
         }
 
         .sp-scst-card p {
-          font-size: 0.95rem;
+          font-size: 0.94rem;
           line-height: 1.7;
           color: #364542;
-          margin-bottom: 16px;
+          margin-bottom: 14px;
         }
 
         .sp-scst-note {
-          padding: 14px 16px;
+          padding: 12px 14px;
           border-radius: 10px;
-          background-color: #f3f1ec;
-          color: #4e5d59;
+          background-color: #fef3c7;
+          color: #92400e;
           font-size: 0.86rem;
           line-height: 1.6;
         }
 
+        /* PRIVACY CARD */
         .sp-privacy-card {
-          padding: 20px 24px;
-          border-radius: 14px;
           background-color: #e6efe9;
           border: 1px solid #c3d9ce;
-          color: #183f39;
+          border-radius: 14px;
+          padding: 18px 22px;
           margin-bottom: 28px;
         }
 
         .sp-privacy-card strong {
           display: block;
-          font-size: 0.96rem;
-          margin-bottom: 6px;
+          font-size: 0.94rem;
+          color: #183f39;
+          margin-bottom: 4px;
         }
 
         .sp-privacy-card p {
           font-size: 0.9rem;
-          line-height: 1.65;
-          color: #24574f;
+          line-height: 1.6;
+          color: #244740;
         }
 
         .sp-back-row {
-          text-align: center;
+          display: flex;
+          justify-content: flex-start;
         }
 
+        /* RESPONSIVE */
         @media (max-width: 860px) {
           .sp-urgent-banner,
           .sp-pw-main {
@@ -872,25 +876,21 @@ export default function ProtectionSupport() {
           .sp-pw-two-col {
             grid-template-columns: 1fr;
           }
+
+          .sp-pw-actions {
+            width: 100%;
+            flex-wrap: wrap;
+          }
         }
 
         @media (max-width: 600px) {
-          .sp-container {
-            width: calc(100% - 28px);
-          }
-
           .sp-pathway-row,
           .sp-urgent-banner,
           .sp-scst-card {
             padding: 20px 18px;
           }
 
-          .sp-pw-actions {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            width: 100%;
-          }
-
+          .sp-pw-actions button,
           .sp-urgent-banner button {
             width: 100%;
           }

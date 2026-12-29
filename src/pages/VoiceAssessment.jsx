@@ -28,6 +28,7 @@ export default function VoiceAssessment() {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
+  const streamRef = useRef(null);
 
   // =====================================================
   // FIREBASE AUTH
@@ -38,6 +39,21 @@ export default function VoiceAssessment() {
     });
     return () => unsubscribe();
   }, []);
+
+  // =====================================================
+  // CLEANUP ON UNMOUNT
+  // =====================================================
+  useEffect(() => {
+    return () => {
+      clearInterval(timerRef.current);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+      if (audioURL) {
+        URL.revokeObjectURL(audioURL);
+      }
+    };
+  }, [audioURL]);
 
   // =====================================================
   // RECORDING TIMER
@@ -77,6 +93,7 @@ export default function VoiceAssessment() {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
       });
+      streamRef.current = stream;
 
       let mimeType = "audio/webm";
       if (!MediaRecorder.isTypeSupported("audio/webm")) {
@@ -114,6 +131,7 @@ export default function VoiceAssessment() {
         setAudioURL(url);
 
         stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       };
 
       mediaRecorder.start(250);
@@ -166,7 +184,7 @@ export default function VoiceAssessment() {
       await addDoc(collection(db, "distressAssessments"), {
         userId: user.uid,
         assessmentType: "Voice Assessment",
-        source: "AI Voice Screening",
+        source: "Swastprova AI Voice Screening",
         monitoringType: "PS-94 Dynamic Distress Monitoring",
         voiceStressScore: Number(
           data.voiceStressScore ?? data.distressScore ?? 0
@@ -195,7 +213,7 @@ export default function VoiceAssessment() {
   };
 
   // =====================================================
-  // ANALYZE VOICE WITH GEMINI
+  // ANALYZE VOICE
   // =====================================================
   const analyzeVoice = async () => {
     if (!audioBlob) {
@@ -273,16 +291,18 @@ export default function VoiceAssessment() {
       String(result.riskLevel || "").toLowerCase()
     );
 
+  const minProgress = Math.min(100, (recordingTime / 10) * 100);
+
   return (
     <div className="sp-va-page">
       <div className="sp-va-container">
         {/* ================= HEADER ================= */}
         <header className="sp-va-header">
           <div>
-            <span className="sp-va-pill">AI VOICE SCREENING</span>
+            <span className="sp-va-pill">SWASTPROVA AI • VOICE SCREENING</span>
             <h1>Voice Mental Health Assessment</h1>
             <p>
-              Record a short natural voice sample. Swastprova analyzes
+              Record a short natural voice sample. Swastprova AI analyzes
               speech-related cues such as pauses, pacing, pitch variation, and
               vocal energy to provide an early screening indicator.
             </p>
@@ -321,10 +341,32 @@ export default function VoiceAssessment() {
           </div>
 
           <div className="sp-va-rec-body">
+            {/* VISUAL RED-GREEN MIC BUTTON */}
+            <button
+              type="button"
+              onClick={isRecording ? stopRecording : startRecording}
+              className={`sp-va-big-mic ${isRecording ? "recording" : ""}`}
+              aria-label={isRecording ? "Stop recording" : "Start recording"}
+              title={isRecording ? "Stop Recording" : "Start Recording"}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+            </button>
+
             <h2>
               {isRecording
                 ? "Speak naturally at your own pace..."
-                : "Record a 20–60 second voice sample"}
+                : "Tap the mic & record 20–60 seconds"}
             </h2>
 
             <p>
@@ -332,6 +374,25 @@ export default function VoiceAssessment() {
                 ? "Talk about how your week has been, what is on your mind, or how you are feeling today."
                 : "Find a quiet spot and speak naturally for at least 10 seconds."}
             </p>
+
+            {/* MINIMUM 10s PROGRESS BAR WHILE RECORDING */}
+            {isRecording && (
+              <div className="sp-va-min-wrap">
+                <div className="sp-va-min-track">
+                  <div
+                    className={`sp-va-min-fill ${
+                      recordingTime >= 10 ? "ready" : ""
+                    }`}
+                    style={{ width: `${minProgress}%` }}
+                  />
+                </div>
+                <span className="sp-va-min-label">
+                  {recordingTime >= 10
+                    ? "✓ Ready — you can stop anytime"
+                    : `Minimum 10s needed (${recordingTime}/10s)`}
+                </span>
+              </div>
+            )}
 
             <div className="sp-va-rec-controls">
               {!isRecording ? (
@@ -450,7 +511,7 @@ export default function VoiceAssessment() {
             {/* AI SUMMARY */}
             {result.summary && (
               <div className="sp-va-summary-box">
-                <strong>AI Screening Summary</strong>
+                <strong>Swastprova AI Summary</strong>
                 <p>{result.summary}</p>
               </div>
             )}
@@ -727,7 +788,7 @@ export default function VoiceAssessment() {
           align-items: center;
           justify-content: space-between;
           padding-bottom: 18px;
-          margin-bottom: 22px;
+          margin-bottom: 24px;
           border-bottom: 1px solid #eeece6;
         }
 
@@ -767,6 +828,59 @@ export default function VoiceAssessment() {
           color: #b91c1c;
         }
 
+        .sp-va-rec-body {
+          text-align: center;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+
+        /* BIG RED-GREEN MIC BUTTON */
+        .sp-va-big-mic {
+          width: 88px;
+          height: 88px;
+          border-radius: 50%;
+          border: 3px solid #ffffff;
+          background: linear-gradient(135deg, #183f39 0%, #15803d 100%);
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          margin-bottom: 18px;
+          box-shadow: 0 10px 26px rgba(24, 63, 57, 0.25);
+          transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .sp-va-big-mic svg {
+          width: 38px;
+          height: 38px;
+        }
+
+        .sp-va-big-mic:hover {
+          transform: scale(1.06);
+        }
+
+        .sp-va-big-mic.recording {
+          background: linear-gradient(135deg, #dc2626 0%, #15803d 100%);
+          animation: spRecPulse 1.5s infinite;
+        }
+
+        @keyframes spRecPulse {
+          0% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+          }
+          50% {
+            transform: scale(1.06);
+            box-shadow: 0 0 0 18px rgba(21, 128, 61, 0);
+          }
+          100% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+          }
+        }
+
         .sp-va-rec-body h2 {
           font-family: "Fraunces", Georgia, serif;
           font-size: 1.4rem;
@@ -774,9 +888,43 @@ export default function VoiceAssessment() {
         }
 
         .sp-va-rec-body p {
+          max-width: 520px;
           font-size: 0.95rem;
           color: #4e5d59;
-          margin-bottom: 22px;
+          margin-bottom: 18px;
+        }
+
+        /* MINIMUM 10s PROGRESS BAR */
+        .sp-va-min-wrap {
+          width: 100%;
+          max-width: 340px;
+          margin-bottom: 20px;
+        }
+
+        .sp-va-min-track {
+          width: 100%;
+          height: 8px;
+          border-radius: 999px;
+          background-color: #eeece6;
+          overflow: hidden;
+          margin-bottom: 6px;
+        }
+
+        .sp-va-min-fill {
+          height: 100%;
+          background-color: #dc2626;
+          border-radius: 999px;
+          transition: width 0.3s linear, background-color 0.3s ease;
+        }
+
+        .sp-va-min-fill.ready {
+          background-color: #15803d;
+        }
+
+        .sp-va-min-label {
+          font-size: 0.82rem;
+          font-weight: 600;
+          color: #5c6e69;
         }
 
         .sp-va-playback {
