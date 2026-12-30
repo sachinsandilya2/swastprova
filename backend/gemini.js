@@ -5,7 +5,7 @@ import { GoogleGenAI } from "@google/genai";
 // GEMINI AI CONFIGURATION
 // ==========================================
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 if (!process.env.GEMINI_API_KEY) {
   console.error("❌ GEMINI_API_KEY is missing");
